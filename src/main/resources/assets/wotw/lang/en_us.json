@@ -1,0 +1,13 @@
+{
+  "itemGroup.wotw": "War of the Worlds Tab",
+  "block.wotw.example_block": "Example Block",
+  "item.wotw.example_item": "Example Item",
+
+  "wotw.configuration.title": "War of the Worlds Configs",
+  "wotw.configuration.section.wotw.common.toml": "War of the Worlds Configs",
+  "wotw.configuration.section.wotw.common.toml.title": "War of the Worlds Configs",
+  "wotw.configuration.items": "Item List",
+  "wotw.configuration.logDirtBlock": "Log Dirt Block",
+  "wotw.configuration.magicNumberIntroduction": "Magic Number Text",
+  "wotw.configuration.magicNumber": "Magic Number"
+}
