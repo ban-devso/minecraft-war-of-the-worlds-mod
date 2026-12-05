@@ -24,6 +24,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -91,6 +93,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final double LIMP_CROUCH = TripodGeometry.EYE_HEIGHT - 15.0;
     private static final double LIMP_SPEED = 0.55;
     private static final int RED_WEED_INTERVAL = 100;
+    private static final int RETURN_IDLE_TICKS = 200;
+    private static final double FEED_DISTANCE = 14.0;
+    private static final int FEED_EFFECT_TICKS = 400;
     private static final int RED_WEED_ATTEMPTS = 8;
     /** Чем придавливает рухнувший колпак и где: полоса вдоль направления падения. */
     private static final float CRUSH_DAMAGE = 40.0f;
@@ -207,6 +212,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private boolean rising;
     private UUID owner;
     private int targetSeenTick;
+    /** Яма своего цилиндра: туда машина несёт пленников. */
+    private Vec3 home;
+    private UUID homeCylinder;
+    private int idleWithPrisoners;
     private int fallTicks;
     private boolean smokeFromLeft;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
@@ -416,6 +425,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             setTarget(null);
         }
         trackTargetAtNight();
+        returnPrisoners((ServerLevel) level());
         if (tickCount % RED_WEED_INTERVAL == 0) {
             RedWeed.seed((ServerLevel) level(), blockPosition(), WotwConfig.RED_WEED_RADIUS.get(), RED_WEED_ATTEMPTS,
                     random);
@@ -863,6 +873,67 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return String.format("%.0f/%.0f/%.0f", damage.legHealth(0), damage.legHealth(1), damage.legHealth(2));
     }
 
+    public void setHome(Vec3 pit, UUID cylinder) {
+        home = pit;
+        homeCylinder = cylinder;
+    }
+
+    /**
+     * С полной клеткой (или с пленниками и без целей 10 с) машина идёт к своей яме
+     * и сдаёт пленников марсианам. По роману марсиане питаются кровью живых людей.
+     */
+    private void returnPrisoners(ServerLevel level) {
+        if (home == null || owner != null || cageCount() == 0) {
+            idleWithPrisoners = 0;
+            return;
+        }
+        idleWithPrisoners = getTarget() == null ? idleWithPrisoners + 1 : 0;
+        boolean full = cageCount() >= WotwConfig.CAGE_CAPACITY.get();
+        if (!full && idleWithPrisoners < RETURN_IDLE_TICKS) {
+            return;
+        }
+        double dx = home.x - getX();
+        double dz = home.z - getZ();
+        if (dx * dx + dz * dz <= FEED_DISTANCE * FEED_DISTANCE) {
+            feedMartians(level);
+            return;
+        }
+        setTarget(null);
+        heatRay.stop();
+        if (stride.isDone() || stride.finalWaypoint() == null
+                || stride.finalWaypoint().distanceToSqr(home) > FEED_DISTANCE * FEED_DISTANCE) {
+            stride.moveTo(position(), home, 1.0);
+        }
+    }
+
+    private void feedMartians(ServerLevel level) {
+        int fed = 0;
+        for (Entity prisoner : List.copyOf(getPassengers())) {
+            if (isPilot(prisoner)) {
+                continue;
+            }
+            fed++;
+        }
+        grab.releasePrisoners();
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(FEED_DISTANCE),
+                e -> e.hasEffect(MobEffects.SLOW_FALLING) && !(e instanceof TripodEntity))) {
+            victim.addEffect(new MobEffectInstance(MobEffects.WITHER, FEED_EFFECT_TICKS, 1));
+            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, FEED_EFFECT_TICKS, 3));
+            victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, FEED_EFFECT_TICKS, 2));
+        }
+        if (homeCylinder != null && level.getEntity(homeCylinder) instanceof CylinderEntity cylinder) {
+            cylinder.feed(level, fed);
+        }
+        idleWithPrisoners = 0;
+        stride.stop();
+        ulla();
+    }
+
+    /** Подкрепившиеся марсиане чинят машину. */
+    public void nourish(float health) {
+        setHealth(Math.min(getMaxHealth(), getHealth() + health));
+    }
+
     /**
      * Ночью машина видит только то, что попало в луч фонаря или подошло вплотную;
      * днём — как обычно (проверка видимости остаётся за целевой задачей).
@@ -1229,6 +1300,14 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         damage.save(tag);
         tag.putBoolean(TAG_DOWNED, downed);
         tag.putBoolean(TAG_RAY_BROKEN, isRayBroken());
+        if (home != null) {
+            tag.putDouble("HomeX", home.x);
+            tag.putDouble("HomeY", home.y);
+            tag.putDouble("HomeZ", home.z);
+        }
+        if (homeCylinder != null) {
+            tag.putUUID("HomeCylinder", homeCylinder);
+        }
         if (owner != null) {
             tag.putUUID(TAG_OWNER, owner);
         }
@@ -1245,6 +1324,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             legs.setBroken(i, damage.isBroken(i));
         }
         entityData.set(DATA_RAY_BROKEN, tag.getBoolean(TAG_RAY_BROKEN));
+        if (tag.contains("HomeX")) {
+            home = new Vec3(tag.getDouble("HomeX"), tag.getDouble("HomeY"), tag.getDouble("HomeZ"));
+        }
+        if (tag.hasUUID("HomeCylinder")) {
+            homeCylinder = tag.getUUID("HomeCylinder");
+        }
         if (tag.hasUUID(TAG_OWNER)) {
             owner = tag.getUUID(TAG_OWNER);
             goalSelector.removeAllGoals(goal -> true);

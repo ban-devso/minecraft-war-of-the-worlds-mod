@@ -54,6 +54,9 @@ public class CylinderEntity extends Entity {
 
     public static final String KEY_FOILED = "message.wotw.invasion.foiled";
     private static final int MIN_MARTIANS = 2;
+    private static final int FEED_ASSEMBLY_TICKS = 300;
+    private static final double FEED_HEAL_RADIUS = 64.0;
+    private static final float FEED_HEAL = 100.0f;
     private static final int RED_WEED_INTERVAL = 60;
     private static final int RED_WEED_RADIUS = 24;
     private static final int RED_WEED_ATTEMPTS = 6;
@@ -288,8 +291,29 @@ public class CylinderEntity extends Entity {
         }
         Vec3 pos = target != null ? target : position();
         tripod.moveTo(pos.x, pos.y, pos.z, getYRot(), 0.0f);
+        tripod.setHome(pos, getUUID());
         level.addFreshEntity(tripod);
         tripod.hoot();
+    }
+
+    /**
+     * Машина сдала пленников: марсиане кормятся — сборка ускоряется, машины рядом
+     * чинятся, вокруг ямы буйно растёт красная трава.
+     */
+    public void feed(ServerLevel level, int prisoners) {
+        if (prisoners <= 0 || foiled) {
+            return;
+        }
+        if (state() == State.OPEN) {
+            stateTicks += FEED_ASSEMBLY_TICKS * prisoners;
+        }
+        Vec3 at = target != null ? target : position();
+        for (TripodEntity tripod : level.getEntitiesOfClass(TripodEntity.class,
+                new AABB(at, at).inflate(FEED_HEAL_RADIUS), t -> !t.isDowned())) {
+            tripod.nourish(FEED_HEAL * prisoners);
+        }
+        RedWeed.seed(level, BlockPos.containing(at), RED_WEED_RADIUS, RED_WEED_ATTEMPTS * 4 * prisoners, random);
+        level.playSound(null, BlockPos.containing(at), SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 3.0f, 0.5f);
     }
 
     public Vec3 lidPosition() {
