@@ -1,16 +1,22 @@
 package ru.ban.wotw.client.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ru.ban.wotw.WotwMod;
+import ru.ban.wotw.client.TripodClientEffects;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.state.BoneSnapshot;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 
@@ -21,8 +27,13 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
     private static final float SWAY_RAD = 4.0f * Mth.DEG_TO_RAD;
     private static final double LEG_SPACING_RAD = Math.toRadians(120.0);
     private static final int TENTACLE_SEGMENTS = 8;
+    private static final int HEAT_RAY_SEGMENTS = 8;
     /** Длина щупальца в блоках модели: 8 сегментов по 8 px. */
     private static final float TENTACLE_LENGTH_MODEL = 64.0f / PIXELS;
+
+    private static final float BRACE_TICKS = 6.0f;
+    private static final float BRACE_RELEASE_TICKS = 12.0f;
+    private static final List<String> HEAT_RAY_ARM = heatRayArm();
 
     private final Vector3f hipRot = new Vector3f();
     private final Vector3f kneeRot = new Vector3f();
@@ -80,6 +91,47 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         if (tripod.grabPhase() != TentacleGrab.Phase.IDLE) {
             reachTentacle(tripod, bodyFrame, base, yaw);
         }
+        braceHeatRayArm(tripod, partialTick);
+        GeoBone muzzle = bone("muzzle");
+        if (muzzle != null) {
+            muzzle.setTrackingMatrices(true);
+        }
+    }
+
+    /**
+     * На зарядке и выстреле рука с генератором плавно замирает в позе покоя:
+     * луч выходит из линзы, а не из качающейся по анимации точки.
+     */
+    private void braceHeatRayArm(TripodEntity tripod, float partialTick) {
+        float age = TripodClientEffects.beamStateAge(tripod, partialTick);
+        float brace = switch (tripod.beamState()) {
+            case IDLE -> 1.0f - Mth.clamp(age / BRACE_RELEASE_TICKS, 0.0f, 1.0f);
+            case CHARGING -> Mth.clamp(age / BRACE_TICKS, 0.0f, 1.0f);
+            case FIRING -> 1.0f;
+        };
+        if (brace <= 0.0f) {
+            return;
+        }
+        float eased = brace * brace * (3.0f - 2.0f * brace);
+        for (String name : HEAT_RAY_ARM) {
+            GeoBone arm = bone(name);
+            if (arm != null) {
+                BoneSnapshot rest = arm.getInitialSnapshot();
+                arm.setRotX(Mth.lerp(eased, arm.getRotX(), rest.getRotX()));
+                arm.setRotY(Mth.lerp(eased, arm.getRotY(), rest.getRotY()));
+                arm.setRotZ(Mth.lerp(eased, arm.getRotZ(), rest.getRotZ()));
+            }
+        }
+    }
+
+    /** Позиция дула в этом кадре относительно сущности (блоки мира), если уже отрисовано. */
+    public Vec3 renderedMuzzle() {
+        GeoBone muzzle = bone("muzzle");
+        if (muzzle == null || !muzzle.isTrackingMatrices() || muzzle.getLocalSpaceMatrix() == null) {
+            return null;
+        }
+        Vector3d p = muzzle.getLocalPosition();
+        return new Vec3(p.x, p.y, p.z);
     }
 
     private void applySway(TripodEntity tripod, GeoBone body) {
@@ -124,6 +176,14 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         for (int s = 0; s < TENTACLE_SEGMENTS; s++) {
             setRotation(segments[s], LegIk.toEulerZyx(rotations[s], new Vector3f()));
         }
+    }
+
+    private static List<String> heatRayArm() {
+        List<String> names = new ArrayList<>(List.of("heatray_shoulder", "heatray_elbow", "heatray_camera"));
+        for (int s = 0; s < HEAT_RAY_SEGMENTS; s++) {
+            names.add("heatray_seg_" + s);
+        }
+        return List.copyOf(names);
     }
 
     private GeoBone bone(String name) {

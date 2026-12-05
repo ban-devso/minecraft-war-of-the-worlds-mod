@@ -41,8 +41,8 @@ POLY_SIDES = 16
 STRIP_LIFT = 0.02
 
 MATERIALS = {
-    "hull": (198, 201, 207), "hull_dark": (108, 112, 119), "brass": (186, 140, 60),
-    "brass_dark": (118, 86, 36), "steel": (86, 90, 99), "joint": (54, 56, 61),
+    "hull": (198, 201, 207), "hull_dark": (108, 112, 119), "brass": (112, 116, 123),
+    "brass_dark": (78, 81, 88), "steel": (86, 90, 99), "joint": (54, 56, 61),
     "tentacle": (92, 84, 76), "cage": (72, 72, 77), "wire": (44, 42, 40),
 }
 SHADED = ("side", "band", "top", "bottom", "rod_u", "rod_v")

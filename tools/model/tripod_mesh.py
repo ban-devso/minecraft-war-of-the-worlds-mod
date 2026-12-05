@@ -16,7 +16,7 @@ TILE = 256
 TILES = {
     "hull": (1, 0), "bell": (2, 0), "roof": (3, 0),
     "iron": (0, 1), "leg": (1, 1), "tentacle": (2, 1), "eye": (3, 1),
-    "lens": (0, 2), "cage": (1, 2), "brass": (2, 2), "wire": (3, 2),
+    "lens": (0, 2), "cage": (1, 2), "band": (2, 2), "wire": (3, 2),
 }
 INSET = 1.5
 
@@ -235,7 +235,7 @@ def hood(mesh):
     # Поля шляпы: снизу почти плоские, край отогнут вверх
     brim = [(15.3, 137.8), (20.0, 138.0), (24.5, 138.3), (27.2, 138.7), (27.9, 139.4),
             (28.1, 140.3), (27.6, 140.6), (26.2, 140.2)]
-    lathe(mesh, b, "brass", brim, sides=64)
+    lathe(mesh, b, "band", brim, sides=64)
     roof = []
     steps = 16
     for i in range(steps + 1):
@@ -309,7 +309,7 @@ def legs(mesh):
         shin = sub(ankle, knee)
 
         sphere(mesh, f"{p}_hip", "iron", hip, 3.4, sides=20, rings=10)
-        collar(mesh, f"{p}_hip", "brass", hip, (1, 0, 0), 3.6, 1.2, sides=20)
+        collar(mesh, f"{p}_hip", "band", hip, (1, 0, 0), 3.6, 1.2, sides=20)
         tube(mesh, f"{p}_hip", "leg", add(hip, mul(norm(thigh), 2.5)), knee, 1.7, 1.35, sides=16)
         # Гидравлический шток вдоль бедра
         off = mul(norm(cross(thigh, (1, 0, 0))), 2.3)
@@ -322,7 +322,7 @@ def legs(mesh):
             collar(mesh, f"{p}_hip", "iron", add(hip, mul(thigh, t)), thigh, 1.95, 1.1)
 
         sphere(mesh, f"{p}_knee", "iron", knee, 2.9, sides=20, rings=10)
-        torus(mesh, f"{p}_knee", "brass", knee, (1, 0, 0), 2.9, 0.55, sides=24)
+        torus(mesh, f"{p}_knee", "band", knee, (1, 0, 0), 2.9, 0.55, sides=24)
         collar(mesh, f"{p}_knee", "iron", add(knee, (0, -3.2, 0)), (0, 1, 0), 2.2, 1.4)
 
         tube(mesh, f"{p}_shin", "leg", add(knee, mul(norm(shin), 2.4)), add(ankle, (0, 2.5, 0)),
@@ -367,7 +367,7 @@ def tentacles(mesh):
 def chain(mesh, root, prefix, side, count, length):
     x0, y, z = g.SHOULDER[0] * side, g.SHOULDER[1], g.SHOULDER[2]
     sphere(mesh, root, "iron", (x0, y, z), 2.7, sides=16, rings=8)
-    collar(mesh, root, "brass", (x0, y, z), (1, 0, 0), 2.9, 1.0)
+    collar(mesh, root, "band", (x0, y, z), (1, 0, 0), 2.9, 1.0)
     x = x0 + 2.0 * side
     for s in range(count):
         r = (3.2 - s * (1.4 / count)) / 2
@@ -394,7 +394,7 @@ def arms(mesh):
     disc(mesh, b, "lens", (cam[0], cam[1] - 0.5, cam[2] - 6.6), (0, 0, -1), 2.6, dome=0.5)
     for k in range(4):
         z = cam[2] + 2.4 - 1.5 * k
-        torus(mesh, b, "brass", (cam[0], cam[1], z), (0, 0, 1), 3.85, 0.25, sides=24, ring_sides=6)
+        torus(mesh, b, "band", (cam[0], cam[1], z), (0, 0, 1), 3.85, 0.25, sides=24, ring_sides=6)
     tube(mesh, b, "iron", (cam[0], cam[1] + 3.6, cam[2] + 1), (cam[0], cam[1] + 5.6, cam[2] + 1), 1.0, 0.8,
          sides=10)
 

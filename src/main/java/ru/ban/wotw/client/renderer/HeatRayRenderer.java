@@ -62,9 +62,10 @@ final class HeatRayRenderer {
     /**
      * @param origin позиция сущности, от которой отсчитан poseStack
      * @param camera позиция камеры в мире
+     * @param renderedMuzzle дуло по кости модели в этом кадре (относительно origin) или null
      */
     static void render(TripodEntity tripod, float partialTick, PoseStack poseStack, MultiBufferSource buffers,
-                       Vec3 origin, Vec3 camera) {
+                       Vec3 origin, Vec3 camera, Vec3 renderedMuzzle) {
         HeatRay.State state = tripod.beamState();
         if (state == HeatRay.State.IDLE) {
             return;
@@ -75,7 +76,7 @@ final class HeatRayRenderer {
         VertexConsumer buffer = buffers.getBuffer(BEAM);
         Matrix4f pose = poseStack.last().pose();
         Vec3 eye = camera.subtract(origin);
-        Vec3 muzzle = tripod.muzzle(partialTick).subtract(origin);
+        Vec3 muzzle = renderedMuzzle != null ? renderedMuzzle : tripod.muzzle(partialTick).subtract(origin);
 
         if (state == HeatRay.State.CHARGING) {
             float charge = Mth.clamp(age / WotwConfig.HEAT_RAY_CHARGE_TICKS.get(), 0.0f, 1.0f);

@@ -20,5 +20,6 @@ r "wotw debug walk -60 -10"; sleep 4
 at "tp Dev ~-24 ~16 ~4 facing ~ ~10 ~10"; sleep 2
 at "wotw debug fire ~4 ~ ~24 200"; sleep 0.25; shot charge
 sleep 1; shot beam1; sleep 1.5; shot beam2
+at "tp Dev ~-10 ~30 ~10 facing ~ ~25 ~"; sleep 1; shot beam_close1; sleep 0.7; shot beam_close2
 r "time set night"; sleep 1.5; shot beam_night
 r "time set day"

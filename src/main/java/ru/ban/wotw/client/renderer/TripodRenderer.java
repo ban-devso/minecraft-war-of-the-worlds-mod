@@ -60,6 +60,8 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
                        MultiBufferSource bufferSource, int packedLight) {
         super.render(tripod, entityYaw, partialTick, poseStack, bufferSource, packedLight);
         Vec3 camera = entityRenderDispatcher.camera.getPosition();
-        HeatRayRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera);
+        Vec3 muzzle = ((TripodModel) getGeoModel()).renderedMuzzle();
+        HeatRayRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
+                muzzle);
     }
 }
