@@ -22,7 +22,7 @@
   "hud.wotw.pilot.broken": "СЛОМАН",
   "hud.wotw.pilot.cage": "КЛЕТКА %s/%s",
   "hud.wotw.pilot.charging": "ЗАРЯДКА",
-  "hud.wotw.pilot.controls": "W ХОД   ЛКМ ОГОНЬ   ПКМ/КОЛЕСО ОРУЖИЕ   G КЛЕТКА   ПРОБЕЛ УЛЛА   V ВИД   SHIFT ВЫХОД",
+  "hud.wotw.pilot.controls": "W ХОД   ЛКМ ОГОНЬ   ПКМ/КОЛЕСО ОРУЖИЕ   G КЛЕТКА   V ВИД   SHIFT ВЫХОД",
   "hud.wotw.pilot.cooling": "ПЕРЕЗАРЯДКА",
   "hud.wotw.pilot.firing": "ОГОНЬ",
   "hud.wotw.pilot.hull": "КОРПУС",

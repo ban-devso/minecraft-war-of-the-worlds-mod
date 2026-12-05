@@ -88,8 +88,8 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(PilotHud.KEY_REACHING, "REACHING", "ТЯНЕТСЯ");
         add(PilotHud.KEY_CAGE, "CAGE %s/%s", "КЛЕТКА %s/%s");
         add(PilotHud.KEY_LIFE, "LIFE SENSED: %s", "ПРИЗНАКИ ЖИЗНИ: %s");
-        add(PilotHud.KEY_CONTROLS, "W WALK   LMB FIRE   RMB/WHEEL WEAPON   G CAGE   SPACE ULLA   V VIEW   SHIFT LEAVE",
-                "W ХОД   ЛКМ ОГОНЬ   ПКМ/КОЛЕСО ОРУЖИЕ   G КЛЕТКА   ПРОБЕЛ УЛЛА   V ВИД   SHIFT ВЫХОД");
+        add(PilotHud.KEY_CONTROLS, "W WALK   LMB FIRE   RMB/WHEEL WEAPON   G CAGE   V VIEW   SHIFT LEAVE",
+                "W ХОД   ЛКМ ОГОНЬ   ПКМ/КОЛЕСО ОРУЖИЕ   G КЛЕТКА   V ВИД   SHIFT ВЫХОД");
         add(FieldGunHud.KEY_HE, "HE SHELL", "ФУГАС");
         add(FieldGunHud.KEY_SHRAPNEL, "SHRAPNEL", "ШРАПНЕЛЬ");
         add(FieldGunHud.KEY_EMPTY, "NO SHELLS", "НЕТ СНАРЯДОВ");

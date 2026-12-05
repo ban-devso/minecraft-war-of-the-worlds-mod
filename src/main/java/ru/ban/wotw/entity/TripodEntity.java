@@ -347,9 +347,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         ulla();
     }
 
+    /** Сигнал «улла»: пока без звука — звуки «уллы» будут заменены (события TRIPOD_ULLA/DEATH оставлены). */
     private void ulla() {
-        level().playSound(null, getX(), getY() + TripodGeometry.EYE_HEIGHT, getZ(), WotwSounds.TRIPOD_ULLA.get(),
-                getSoundSource(), 1.0f, 0.9f + random.nextFloat() * 0.2f);
     }
 
     private void callOthers(LivingEntity target) {
@@ -1026,8 +1025,6 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         stride.stop();
         goalSelector.removeAllGoals(goal -> true);
         targetSelector.removeAllGoals(goal -> true);
-        level().playSound(null, getX(), getY() + TripodGeometry.EYE_HEIGHT, getZ(), WotwSounds.TRIPOD_DEATH.get(),
-                getSoundSource(), 1.0f, 1.0f);
         entityData.set(DATA_FALL, 1.0e-3f);
     }
 
@@ -1063,8 +1060,6 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         if (owner == null) {
             registerGoals();
         }
-        level().playSound(null, getX(), getY() + TripodGeometry.EYE_HEIGHT, getZ(), WotwSounds.TRIPOD_ULLA.get(),
-                getSoundSource(), 1.0f, 0.8f);
     }
 
     @Override
@@ -1205,7 +1200,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
-        if (isPilot(passenger)) {
+        // Клиент при смене пассажиров снимает и сажает всех заново — пилота сбрасывает только сервер
+        if (!level().isClientSide && isPilot(passenger)) {
             entityData.set(DATA_PILOT, -1);
         }
     }
@@ -1375,7 +1371,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     @Override
     protected SoundEvent getDeathSound() {
-        return WotwSounds.TRIPOD_DEATH.get();
+        return null;
     }
 
     /** Позиция приходит каждый тик, сглаживает её интерполяция рендера. */
