@@ -63,6 +63,10 @@ public final class WotwCommands {
                         .then(Commands.literal("grab")
                                 .then(Commands.argument("victim", EntityArgument.entity())
                                         .executes(WotwCommands::grabWithTripods)))
+                        .then(Commands.literal("down").executes(WotwCommands::downTripods))
+                        .then(Commands.literal("breakleg")
+                                .then(Commands.argument("leg", IntegerArgumentType.integer(0, 2))
+                                        .executes(WotwCommands::breakLeg)))
                         .then(Commands.literal("walk")
                                 .then(Commands.argument("target", Vec2Argument.vec2())
                                         .executes(WotwCommands::walkTripods)))));
@@ -75,20 +79,33 @@ public final class WotwCommands {
             Vec3 wp = t.stride().finalWaypoint();
             TripodTerrain.Surface ground = TripodTerrain.sample(t.level(), t.getX(), t.getZ());
             report(ctx.getSource(), String.format(
-                    "tripod #%d target=%s grab=%s cage=%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
+                    "tripod #%d target=%s grab=%s cage=%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f legs=%s downed=%s"
                             + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s",
                     t.getId(), t.getTarget() == null ? "-"
                             : t.getTarget().getType().toShortString() + "#" + t.getTarget().getId(),
                     t.grab().phase(), t.getPassengers().size(),
                     t.heatRay().state(), fmt(t.heatRay().beamEnd()), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
                     wp == null ? "-" : String.format("%.0f %.0f %.0f", wp.x, wp.y, wp.z),
-                    t.steppingLeg(), t.getHealth(),
+                    t.steppingLeg(), t.getHealth(), t.legHealthSummary(), t.isDowned(),
                     ground == null ? "?" : ground.ground(), ground == null ? "?" : ground.fluidDepth(),
                     ground == null ? "?" : String.format("%.1f", t.getY() + TripodGeometry.BODY_BOTTOM - ground.ground()),
                     t.legStretch(), t.legSpeedFactor(),
                     t.stride().nextWaypoint() == null ? "-" : String.format("%.0f %.0f",
                             t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
         }
+        return tripods.size();
+    }
+
+    private static int downTripods(CommandContext<CommandSourceStack> ctx) {
+        List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
+        tripods.forEach(t -> t.knockDown(ctx.getSource().getLevel().damageSources().generic()));
+        return tripods.size();
+    }
+
+    private static int breakLeg(CommandContext<CommandSourceStack> ctx) {
+        int leg = IntegerArgumentType.getInteger(ctx, "leg");
+        List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
+        tripods.forEach(t -> t.breakLeg(leg, ctx.getSource().getLevel().damageSources().generic()));
         return tripods.size();
     }
 

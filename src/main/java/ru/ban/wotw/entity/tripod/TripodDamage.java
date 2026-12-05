@@ -6,7 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 
 /**
  * Прочность ног. Попадания по корпусу и колпаку идут в здоровье сущности,
- * по ногам — сюда. Последствия подбитой ноги появятся на M3.
+ * по ногам — сюда. Одна подбитая нога — машина хромает, две — падает.
  */
 public final class TripodDamage {
     public static final float LEG_MAX_HEALTH = 150.0f;
@@ -46,6 +46,20 @@ public final class TripodDamage {
 
     public float legHealth(int leg) {
         return legHealth[leg];
+    }
+
+    public boolean isBroken(int leg) {
+        return legHealth[leg] <= 0.0f;
+    }
+
+    public int brokenCount() {
+        int count = 0;
+        for (float health : legHealth) {
+            if (health <= 0.0f) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public void damageLeg(int leg, float amount) {

@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -41,6 +42,8 @@ import ru.ban.wotw.entity.ai.TripodAttackGoal;
 import ru.ban.wotw.entity.ai.TripodTargetGoal;
 import ru.ban.wotw.entity.tripod.LegSolver;
 import ru.ban.wotw.entity.tripod.TripodDamage;
+import ru.ban.wotw.entity.tripod.TripodFall;
+import ru.ban.wotw.entity.tripod.TripodLamps;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodLegs;
 import ru.ban.wotw.WotwEntities;
@@ -52,6 +55,7 @@ import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
@@ -75,6 +79,21 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final int ULLA_ANSWER_MIN = 20;
     private static final int ULLA_ANSWER_SPREAD = 40;
     private static final int AMBIENT_INTERVAL = 240;
+    /** Хромая машина опускает колпак примерно до 15 блоков. */
+    private static final double LIMP_CROUCH = TripodGeometry.EYE_HEIGHT - 15.0;
+    private static final double LIMP_SPEED = 0.55;
+    /** Чем придавливает рухнувший колпак и где: полоса вдоль направления падения. */
+    private static final float CRUSH_DAMAGE = 40.0f;
+    private static final double CRUSH_FROM = 12.0;
+    private static final double CRUSH_TO = 32.0;
+    private static final double CRUSH_HALF_WIDTH = 4.0;
+    private static final String TAG_DOWNED = "Downed";
+    /** Ночью вплотную машина замечает и без света. */
+    private static final double CLOSE_SIGHT = 8.0;
+    /** Сколько машина помнит цель, ушедшую из луча. */
+    private static final int MEMORY_TICKS = 100;
+    private static final String TAG_FALL_DIR = "FallDir";
+    private static final String TAG_FALL_PIVOT = "FallPivot";
     private static final float HOOD_TURN_RATE = 4.0f;
     private static final float HOOD_MAX_YAW = 120.0f;
     private static final float HOOD_AIM_TOLERANCE = 10.0f;
@@ -121,6 +140,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Vector3f> DATA_LIFT_START =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    /** Доля падения сбитой машины: 0 — стоит, 1 — лежит. */
+    private static final EntityDataAccessor<Float> DATA_FALL =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
+    /** Куда падает машина: горизонтальное направление (x, z); y — высота оси над основанием (уровень земли). */
+    private static final EntityDataAccessor<Vector3f> DATA_FALL_DIR =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
     /** Доля прочности каждой ноги для HUD игрока. */
     private static final List<EntityDataAccessor<Float>> DATA_LEG_HEALTH = List.of(
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT),
@@ -144,6 +169,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private double walked;
     private int nextUllaTick;
     private int ullaAnswerTick = -1;
+    private boolean downed;
+    private int targetSeenTick;
+    private int fallTicks;
     private boolean smokeFromLeft;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
     private final Vec3[] footCurr = new Vec3[TripodGeometry.LEGS];
@@ -224,6 +252,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         builder.define(DATA_LEGS_READY, false);
         builder.define(DATA_STEP_LEG, (byte) -1);
         builder.define(DATA_STEP_PROGRESS, 0.0f);
+        builder.define(DATA_FALL, 0.0f);
+        builder.define(DATA_FALL_DIR, new Vector3f(0.0f, 0.0f, 1.0f));
         for (EntityDataAccessor<Float> leg : DATA_LEG_HEALTH) {
             builder.define(leg, 1.0f);
         }
@@ -252,6 +282,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     public void setTarget(LivingEntity target) {
         LivingEntity previous = getTarget();
         super.setTarget(target);
+        if (target != previous) {
+            targetSeenTick = tickCount;
+        }
         if (target != null && target != previous && !level().isClientSide && tickCount >= nextUllaTick) {
             nextUllaTick = tickCount + ULLA_COOLDOWN;
             ulla();
@@ -302,6 +335,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (downed) {
+            tickFall();
+            return;
+        }
         if (tickCount == ullaAnswerTick) {
             ulla();
         }
@@ -310,6 +347,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         if (target != null && (!target.isAlive() || target.isRemoved() || target.getVehicle() instanceof TripodEntity)) {
             setTarget(null);
         }
+        trackTargetAtNight();
         Vec3 base = position();
         if (!legs.isReady()) {
             legs.reset(level(), base, getYRot());
@@ -320,7 +358,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         stride.tick(base);
         Vec3 moved = base.add(motion);
         legs.tick(level(), moved, getYRot(), motion);
-        double y = legs.bodyBaseY(level(), moved, getYRot(), grab.isReaching() ? TripodGeometry.CROUCH_DEPTH : 0.0);
+        double crouch = Math.max(grab.isReaching() ? TripodGeometry.CROUCH_DEPTH : 0.0, isLimping() ? LIMP_CROUCH : 0.0);
+        double y = legs.bodyBaseY(level(), moved, getYRot(), crouch);
         setPos(moved.x, y, moved.z);
         boolean aimed = turnHood(heatRay.aim());
         heatRay.tick((ServerLevel) level(), aimed);
@@ -457,7 +496,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
         double alignment = Math.cos(Mth.wrapDegrees(targetYaw - yaw) * Mth.DEG_TO_RAD);
         double speed = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * stride.speedModifier()
-                * Math.max(0.0, alignment) * legs.speedFactor(base, yaw);
+                * Math.max(0.0, alignment) * legs.speedFactor(base, yaw) * (isLimping() ? LIMP_SPEED : 1.0);
         return TripodGeometry.forward(yaw).scale(Math.min(speed, distance));
     }
 
@@ -614,7 +653,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         Vector3d knee = new Vector3d();
         for (int leg = 0; leg < TripodGeometry.LEGS; leg++) {
             Vec3 hip = TripodGeometry.hip(base, leg, yaw);
-            Vec3 ankle = footPosition(leg, 1.0f).add(0.0, TripodGeometry.ANKLE, 0.0);
+            Vec3 foot = isDowned() ? TripodGeometry.restFoot(base, leg, yaw) : footPosition(leg, 1.0f);
+            Vec3 ankle = foot.add(0.0, TripodGeometry.ANKLE, 0.0);
             Vec3 out = TripodGeometry.legDirection(leg, yaw);
             LegSolver.knee(new Vector3d(hip.x, hip.y, hip.z), new Vector3d(ankle.x, ankle.y, ankle.z),
                     TripodGeometry.THIGH, TripodGeometry.SHIN, new Vector3d(out.x, 0.0, out.z), knee);
@@ -631,6 +671,13 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         }
         Vec3 root = grab.root(grabTentacle());
         tentaclePart.moveCenterTo(isGrabbing() ? root.lerp(grabTip(), TENTACLE_PART_AT) : root);
+        if (isDowned()) {
+            float progress = fallProgress(0.0f);
+            Vec3 dir = fallDirection();
+            for (TripodPart part : parts) {
+                part.moveCenterTo(TripodFall.apply(part.getBoundingBox().getCenter(), fallPivot(base), dir, progress));
+            }
+        }
     }
 
     boolean hurtPart(TripodPart part, DamageSource source, float amount) {
@@ -648,9 +695,168 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         if (level().isClientSide || isInvulnerableTo(source)) {
             return false;
         }
+        if (downed) {
+            return false;
+        }
         damage.damageLeg(part.leg(), scaled);
+        legs.setBroken(part.leg(), damage.isBroken(part.leg()));
         playHurtSound(source);
+        if (source.getEntity() instanceof LivingEntity attacker) {
+            setLastHurtByMob(attacker);
+        }
+        if (damage.brokenCount() >= 2) {
+            knockDown(source);
+        }
         return true;
+    }
+
+    /**
+     * Корпус не умирает: последний удар (убит экипаж в колпаке) валит машину.
+     * Сбитую машину нельзя добить — только починить (M3) или убрать командой.
+     */
+    @Override
+    protected void actuallyHurt(DamageSource source, float amount) {
+        if (downed) {
+            if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                super.actuallyHurt(source, amount);
+            }
+            return;
+        }
+        if (getHealth() - amount <= 1.0f && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            super.actuallyHurt(source, Math.max(0.0f, getHealth() - 1.0f));
+            knockDown(source);
+            return;
+        }
+        super.actuallyHurt(source, amount);
+    }
+
+    /** Отладка: подбить ногу до нуля так же, как это сделал бы урон. */
+    public void breakLeg(int leg, DamageSource source) {
+        damage.damageLeg(leg, TripodDamage.LEG_MAX_HEALTH);
+        legs.setBroken(leg, true);
+        if (damage.brokenCount() >= 2) {
+            knockDown(source);
+        }
+    }
+
+    public String legHealthSummary() {
+        return String.format("%.0f/%.0f/%.0f", damage.legHealth(0), damage.legHealth(1), damage.legHealth(2));
+    }
+
+    /**
+     * Ночью машина видит только то, что попало в луч фонаря или подошло вплотную;
+     * днём — как обычно (проверка видимости остаётся за целевой задачей).
+     */
+    public boolean canSpot(LivingEntity entity) {
+        if (!TripodLamps.isNight(level()) || distanceToSqr(entity) < CLOSE_SIGHT * CLOSE_SIGHT) {
+            return true;
+        }
+        return TripodLamps.illuminates(this, yHeadRot, level().getGameTime(), entity.getBoundingBox().getCenter());
+    }
+
+    /** Цель, ушедшая из луча, забывается не сразу; стрелявший по машине себя выдаёт. */
+    private void trackTargetAtNight() {
+        LivingEntity target = getTarget();
+        if (target == null) {
+            return;
+        }
+        if (canSpot(target) || target == getLastHurtByMob() && tickCount - getLastHurtByMobTimestamp() < MEMORY_TICKS) {
+            targetSeenTick = tickCount;
+        } else if (tickCount - targetSeenTick > MEMORY_TICKS) {
+            setTarget(null);
+        }
+    }
+
+    public boolean isLimping() {
+        return damage.brokenCount() == 1;
+    }
+
+    public boolean isDowned() {
+        return entityData.get(DATA_FALL) > 0.0f;
+    }
+
+    public float fallProgress(float partialTick) {
+        float progress = entityData.get(DATA_FALL);
+        return progress >= 1.0f ? 1.0f : Math.min(1.0f, progress + partialTick / TripodFall.FALL_TICKS);
+    }
+
+    public Vec3 fallDirection() {
+        Vector3f v = entityData.get(DATA_FALL_DIR);
+        return new Vec3(v.x, 0.0, v.z);
+    }
+
+    /** Точка опоры падения — на земле под машиной, а не у основания корпуса. */
+    public Vec3 fallPivot(Vec3 base) {
+        return base.add(0.0, entityData.get(DATA_FALL_DIR).y, 0.0);
+    }
+
+    /** Машина падает: туда, где подбиты ноги, иначе вперёд по ходу колпака. */
+    public void knockDown(DamageSource source) {
+        if (downed || level().isClientSide) {
+            return;
+        }
+        downed = true;
+        fallTicks = 0;
+        Vec3 dir = Vec3.ZERO;
+        for (int i = 0; i < TripodGeometry.LEGS; i++) {
+            if (damage.isBroken(i)) {
+                dir = dir.add(TripodGeometry.legDirection(i, yBodyRot));
+            }
+        }
+        if (dir.lengthSqr() < 1.0e-4) {
+            dir = TripodGeometry.forward(yHeadRot);
+        }
+        dir = dir.normalize();
+        double ground = 0.0;
+        for (int i = 0; i < TripodGeometry.LEGS; i++) {
+            ground += legs.foot(i).y / TripodGeometry.LEGS;
+        }
+        entityData.set(DATA_FALL_DIR, new Vector3f((float) dir.x, (float) (ground - getY()), (float) dir.z));
+        heatRay.stop();
+        grab.freeAll();
+        setTarget(null);
+        stride.stop();
+        goalSelector.removeAllGoals(goal -> true);
+        targetSelector.removeAllGoals(goal -> true);
+        level().playSound(null, getX(), getY() + TripodGeometry.EYE_HEIGHT, getZ(), WotwSounds.TRIPOD_DEATH.get(),
+                getSoundSource(), 1.0f, 1.0f);
+        entityData.set(DATA_FALL, 1.0e-3f);
+    }
+
+    private void tickFall() {
+        if (fallTicks >= TripodFall.FALL_TICKS) {
+            return;
+        }
+        fallTicks++;
+        float progress = (float) fallTicks / TripodFall.FALL_TICKS;
+        entityData.set(DATA_FALL, progress);
+        if (fallTicks == TripodFall.FALL_TICKS) {
+            crash((ServerLevel) level());
+        }
+    }
+
+    /** Удар о землю: грохот, пыль и обломки, придавленные под колпаком. */
+    private void crash(ServerLevel level) {
+        Vec3 dir = fallDirection();
+        Vec3 hood = fallPivot(position()).add(dir.scale((CRUSH_FROM + CRUSH_TO) * 0.5));
+        level.playSound(null, hood.x, hood.y, hood.z, WotwSounds.TRIPOD_STEP.get(), getSoundSource(), 1.0f, 0.5f);
+        level.playSound(null, hood.x, hood.y, hood.z, SoundEvents.GENERIC_EXPLODE.value(), getSoundSource(), 4.0f,
+                0.6f);
+        for (double d = CRUSH_FROM; d <= CRUSH_TO; d += 2.0) {
+            Vec3 p = fallPivot(position()).add(dir.scale(d));
+            level.sendParticles(ParticleTypes.EXPLOSION, p.x, p.y + 1.0, p.z, 1, 1.0, 0.5, 1.0, 0.0);
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, p.x, p.y + 1.0, p.z, 2, 1.5, 0.5, 1.5, 0.02);
+        }
+        AABB zone = new AABB(position(), position().add(dir.scale(CRUSH_TO))).inflate(CRUSH_HALF_WIDTH, 4.0,
+                CRUSH_HALF_WIDTH);
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, zone, e -> e != this)) {
+            Vec3 rel = victim.position().subtract(position());
+            double along = rel.x * dir.x + rel.z * dir.z;
+            double side = Math.abs(rel.x * dir.z - rel.z * dir.x);
+            if (along >= CRUSH_FROM && along <= CRUSH_TO && side <= CRUSH_HALF_WIDTH) {
+                victim.hurt(damageSources().fallingBlock(this), CRUSH_DAMAGE);
+            }
+        }
     }
 
     @Override
@@ -675,15 +881,31 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         damage.save(tag);
+        tag.putBoolean(TAG_DOWNED, downed);
+        Vec3 dir = fallDirection();
+        tag.putFloat(TAG_FALL_DIR, (float) Math.toDegrees(Math.atan2(dir.z, dir.x)));
+        tag.putFloat(TAG_FALL_PIVOT, entityData.get(DATA_FALL_DIR).y);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         damage.load(tag);
+        for (int i = 0; i < TripodGeometry.LEGS; i++) {
+            legs.setBroken(i, damage.isBroken(i));
+        }
+        if (tag.getBoolean(TAG_DOWNED)) {
+            double angle = Math.toRadians(tag.getFloat(TAG_FALL_DIR));
+            entityData.set(DATA_FALL_DIR, new Vector3f((float) Math.cos(angle), tag.getFloat(TAG_FALL_PIVOT),
+                    (float) Math.sin(angle)));
+            downed = true;
+            fallTicks = TripodFall.FALL_TICKS;
+            entityData.set(DATA_FALL, 1.0f);
+            goalSelector.removeAllGoals(goal -> true);
+            targetSelector.removeAllGoals(goal -> true);
+        }
     }
 
-    /** Позиция приходит каждый тик, сглаживает её интерполяция рендера. */
     /** Центр колена по хитбоксу ноги: и на сервере, и на клиенте. */
     public Vec3 kneePosition(int leg) {
         return legParts[leg][THIGH_PARTS].getBoundingBox().getCenter();
@@ -709,6 +931,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return WotwSounds.TRIPOD_DEATH.get();
     }
 
+    /** Позиция приходит каждый тик, сглаживает её интерполяция рендера. */
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
         super.lerpTo(x, y, z, yRot, xRot, 1);
@@ -767,6 +990,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         AABB box = getBoundingBox()
                 .inflate(RENDER_RADIUS, 0.0, RENDER_RADIUS)
                 .expandTowards(0.0, RENDER_HEIGHT - HEIGHT, 0.0);
+        if (isDowned()) {
+            box = box.inflate(TripodGeometry.EYE_HEIGHT + RENDER_RADIUS, 0.0, TripodGeometry.EYE_HEIGHT + RENDER_RADIUS);
+        }
         // Луч виден, даже когда сама машина вне кадра
         return beamState() == HeatRay.State.FIRING ? box.minmax(new AABB(beamEnd(), beamEnd())) : box;
     }
@@ -779,7 +1005,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "idle", 10, state -> state.setAndContinue(IDLE)));
+        // Сбитая машина не шевелит щупальцами: они обмякают (TripodModel#hangLimp)
+        controllers.add(new AnimationController<>(this, "idle", 10,
+                state -> isDowned() ? PlayState.STOP : state.setAndContinue(IDLE)));
     }
 
     @Override

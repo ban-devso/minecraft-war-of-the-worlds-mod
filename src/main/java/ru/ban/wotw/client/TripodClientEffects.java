@@ -25,6 +25,7 @@ import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.client.sound.HeatRayLoopSound;
 import ru.ban.wotw.config.WotwClientConfig;
 import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.entity.tripod.TripodFall;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.weapon.HeatRay;
 
@@ -48,6 +49,11 @@ public final class TripodClientEffects {
     private static final float WALK_WISP_CHANCE = 0.25f;
     private static final double VENT_RISE = 0.6;
 
+    private static final double CRASH_SHAKE_RADIUS = 96.0;
+    private static final float CRASH_SHAKE = 3.0f;
+    private static final float WRECK_SMOKE_CHANCE = 0.3f;
+    private static final float WRECK_SPARK_CHANCE = 0.05f;
+
     private static float shake;
 
     private TripodClientEffects() {
@@ -55,6 +61,7 @@ public final class TripodClientEffects {
 
     private static final class State {
         int stepLeg = -1;
+        boolean crashed;
         HeatRay.State beam = HeatRay.State.IDLE;
         int beamSince;
         HeatRayLoopSound loop;
@@ -66,8 +73,33 @@ public final class TripodClientEffects {
             return;
         }
         State state = STATES.computeIfAbsent(tripod, t -> new State());
+        if (tripod.isDowned()) {
+            tickDowned(level, tripod, state);
+            return;
+        }
         tickSteps(level, tripod, state);
         tickBeam(tripod, state);
+    }
+
+    /** Сбитая машина: в момент удара о землю — тряска; потом дымит и искрит колпак. */
+    private static void tickDowned(ClientLevel level, TripodEntity tripod, State state) {
+        float fall = tripod.fallProgress(0.0f);
+        Vec3 dir = tripod.fallDirection();
+        Vec3 hood = TripodFall.apply(tripod.position().add(0.0, TripodGeometry.EYE_HEIGHT, 0.0),
+                tripod.fallPivot(tripod.position()), dir, fall);
+        if (fall >= 1.0f && !state.crashed) {
+            state.crashed = true;
+            kickCamera(hood, CRASH_SHAKE_RADIUS, CRASH_SHAKE);
+        }
+        RandomSource random = level.random;
+        if (fall >= 1.0f && random.nextFloat() < WRECK_SMOKE_CHANCE) {
+            level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true,
+                    hood.x + random.nextGaussian(), hood.y + 1.0, hood.z + random.nextGaussian(), 0.0, 0.05, 0.0);
+        }
+        if (fall >= 1.0f && random.nextFloat() < WRECK_SPARK_CHANCE) {
+            level.addParticle(ParticleTypes.LAVA, hood.x + random.nextGaussian() * 2, hood.y,
+                    hood.z + random.nextGaussian() * 2, 0.0, 0.0, 0.0);
+        }
     }
 
     private static void tickSteps(ClientLevel level, TripodEntity tripod, State state) {
@@ -99,7 +131,7 @@ public final class TripodClientEffects {
             jet(level, tripod, knee, leg, LANDING_JETS, 0.18);
             jet(level, tripod, hipVent(tripod, leg), leg, LANDING_JETS / 2, 0.12);
         }
-        kickCamera(foot);
+        kickCamera(foot, SHAKE_RADIUS, 1.0f);
     }
 
     private static void liftOff(ClientLevel level, TripodEntity tripod, int leg) {
@@ -156,17 +188,17 @@ public final class TripodClientEffects {
         return WotwClientConfig.STEAM_PARTICLES.get();
     }
 
-    private static void kickCamera(Vec3 foot) {
+    private static void kickCamera(Vec3 source, double radius, float power) {
         Player player = Minecraft.getInstance().player;
         if (player == null) {
             return;
         }
-        double distance = player.position().distanceTo(foot);
-        if (distance >= SHAKE_RADIUS) {
+        double distance = player.position().distanceTo(source);
+        if (distance >= radius) {
             return;
         }
-        double falloff = 1.0 - distance / SHAKE_RADIUS;
-        shake = Math.max(shake, (float) (falloff * falloff * WotwClientConfig.CAMERA_SHAKE.get()));
+        double falloff = 1.0 - distance / radius;
+        shake = Math.max(shake, (float) (falloff * falloff * power * WotwClientConfig.CAMERA_SHAKE.get()));
     }
 
     private static void tickBeam(TripodEntity tripod, State state) {

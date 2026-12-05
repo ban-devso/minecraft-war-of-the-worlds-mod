@@ -290,7 +290,8 @@ def body(mesh):
         for s in range(1, segs + 1):
             t = s / segs
             p = (x + sway[0] * t * t, top_y - length * t, z + sway[1] * t * t)
-            tube(mesh, b, "wire", prev, p, 0.35 - 0.06 * t, 0.35 - 0.06 * t, sides=5, caps=s == segs)
+            # Провода — отдельная часть: у сбитой машины рендерер свешивает их по гравитации
+            tube(mesh, b + "#wires", "wire", prev, p, 0.35 - 0.06 * t, 0.35 - 0.06 * t, sides=5, caps=s == segs)
             prev = p
     for side in (1, -1):
         name = "smoke_tube_l" if side > 0 else "smoke_tube_r"

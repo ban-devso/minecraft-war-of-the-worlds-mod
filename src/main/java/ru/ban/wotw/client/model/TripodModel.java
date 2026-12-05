@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.client.TripodClientEffects;
 import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.entity.tripod.TripodFall;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.weapon.HeatRay;
 import ru.ban.wotw.weapon.TentacleGrab;
@@ -29,6 +30,10 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
     private static final double LEG_SPACING_RAD = Math.toRadians(120.0);
     private static final int TENTACLE_SEGMENTS = 8;
     private static final int HEAT_RAY_SEGMENTS = 8;
+    private static final int ARM_SEGMENTS = 10;
+    private static final float LIMP_SAG = 0.06f;
+    /** Наклон лежащей ноги от горизонтали (доля длины): чуть вверх, чтобы не уходила в землю. */
+    private static final float LEG_DIP = -0.07f;
     /** Длина щупальца в блоках модели: 8 сегментов по 8 px. */
     private static final float TENTACLE_LENGTH_MODEL = 64.0f / PIXELS;
 
@@ -67,7 +72,7 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         Vec3 base = tripod.getPosition(partialTick);
         Matrix4f bodyFrame = local(root).mul(local(body));
 
-        for (int leg = 0; leg < TripodGeometry.LEGS; leg++) {
+        for (int leg = 0; leg < TripodGeometry.LEGS && !tripod.isDowned(); leg++) {
             GeoBone legBone = bone("leg_" + leg);
             GeoBone hip = bone("leg_" + leg + "_hip");
             GeoBone knee = bone("leg_" + leg + "_knee");
@@ -94,10 +99,108 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         if (tripod.grabPhase() != TentacleGrab.Phase.IDLE) {
             reachTentacle(tripod, bodyFrame, base, yaw);
         }
-        braceHeatRayArm(tripod, partialTick);
+        if (tripod.isDowned()) {
+            hangLimp(tripod, partialTick, bodyFrame, yaw);
+        } else {
+            braceHeatRayArm(tripod, partialTick);
+        }
         GeoBone muzzle = bone("muzzle");
         if (muzzle != null) {
             muzzle.setTrackingMatrices(true);
+        }
+    }
+
+    /**
+     * Сбитая машина: щупальца и руки обмякают и висят вниз по гравитации мира,
+     * как бы ни лёг корпус. Цепочка выпрямляется, первый сегмент поворачивается вниз.
+     */
+    private void hangLimp(TripodEntity tripod, float partialTick, Matrix4f bodyFrame, float yaw) {
+        float fall = tripod.fallProgress(partialTick);
+        Vec3 down = TripodFall.unrotate(new Vec3(0.0, -1.0, 0.0), tripod.fallDirection(), fall);
+        Vec3 downModel = TripodGeometry.worldToModel(down.x, down.y, down.z, yaw);
+        Vector3f downDir = new Vector3f((float) downModel.x, (float) downModel.y, (float) downModel.z).normalize();
+        for (int i = 0; i < TripodGeometry.TENTACLE_ROOTS_PX.size(); i++) {
+            GeoBone root = bone("tentacle_" + i);
+            if (root != null) {
+                hangChain(new Matrix4f(bodyFrame).mul(local(root)), "tentacle_" + i + "_seg_", TENTACLE_SEGMENTS,
+                        downDir, fall);
+            }
+        }
+        layLegs(tripod, fall, bodyFrame);
+        GeoBone hood = bone("hood");
+        if (hood == null) {
+            return;
+        }
+        Matrix4f hoodFrame = new Matrix4f(bodyFrame).mul(local(hood));
+        GeoBone armRoot = bone("arm_l");
+        if (armRoot != null) {
+            hangChain(new Matrix4f(hoodFrame).mul(local(armRoot)), "arm_l_seg_", ARM_SEGMENTS, downDir, fall);
+        }
+        GeoBone shoulder = bone("heatray_shoulder");
+        if (shoulder != null) {
+            hangChain(new Matrix4f(hoodFrame).mul(local(shoulder)), "heatray_seg_", HEAT_RAY_SEGMENTS, downDir, fall);
+        }
+    }
+
+    /**
+     * Ноги сбитой машины ложатся на землю: направление ноги в мире прижимается
+     * к земле (вертикальная составляющая почти убирается), колено слегка согнуто.
+     */
+    private void layLegs(TripodEntity tripod, float fall, Matrix4f bodyFrame) {
+        float yaw = tripod.yBodyRot;
+        for (int leg = 0; leg < TripodGeometry.LEGS; leg++) {
+            GeoBone legBone = bone("leg_" + leg);
+            GeoBone hip = bone("leg_" + leg + "_hip");
+            GeoBone knee = bone("leg_" + leg + "_knee");
+            GeoBone foot = bone("leg_" + leg + "_foot");
+            if (legBone == null || hip == null || knee == null || foot == null) {
+                continue;
+            }
+            Matrix4f legFrame = new Matrix4f(bodyFrame).mul(local(legBone));
+            Vector3f rest = legFrame.transformDirection(pivot(foot).sub(pivot(hip)));
+            Vec3 restWorld = TripodFall.apply(
+                    TripodGeometry.modelToWorld(rest.x, rest.y, rest.z, yaw), Vec3.ZERO, tripod.fallDirection(), fall);
+            Vec3 flat = new Vec3(restWorld.x, -LEG_DIP * restWorld.length(), restWorld.z);
+            Vec3 back = TripodGeometry.worldToModel(
+                    TripodFall.unrotate(flat, tripod.fallDirection(), fall).x,
+                    TripodFall.unrotate(flat, tripod.fallDirection(), fall).y,
+                    TripodFall.unrotate(flat, tripod.fallDirection(), fall).z, yaw);
+            Vector3f wanted = new Matrix4f(legFrame).invert().transformDirection(
+                    new Vector3f((float) back.x, (float) back.y, (float) back.z));
+            Vector3f restLocal = pivot(foot).sub(pivot(hip));
+            Quaternionf lay = new Quaternionf().rotationTo(restLocal.normalize(), wanted.normalize());
+            setRotation(hip, LegIk.toEulerZyx(new Quaternionf().slerp(lay, fall), new Vector3f()));
+            knee.setRotX(0.0f);
+            knee.setRotY(0.0f);
+            knee.setRotZ(0.0f);
+            foot.setRotX(0.0f);
+            foot.setRotY(0.0f);
+            foot.setRotZ(0.0f);
+        }
+    }
+
+    private void hangChain(Matrix4f parentFrame, String prefix, int count, Vector3f downModel, float weight) {
+        GeoBone first = bone(prefix + 0);
+        GeoBone last = bone(prefix + (count - 1));
+        if (first == null || last == null) {
+            return;
+        }
+        Vector3f rest = pivot(last).sub(pivot(first));
+        if (rest.lengthSquared() < 1.0e-6f) {
+            // Вертикальная цепочка: сегменты висят вниз по своей оси
+            rest.set(0.0f, -1.0f, 0.0f);
+        }
+        Vector3f wanted = new Matrix4f(parentFrame).invert().transformDirection(new Vector3f(downModel));
+        Quaternionf hang = new Quaternionf().rotationTo(rest.normalize(), wanted.normalize());
+        setRotation(first, LegIk.toEulerZyx(new Quaternionf().slerp(hang, weight), new Vector3f()));
+        for (int s = 1; s < count; s++) {
+            GeoBone segment = bone(prefix + s);
+            if (segment != null) {
+                // Лёгкий провис, чтобы цепь не торчала палкой
+                segment.setRotX(LIMP_SAG * weight);
+                segment.setRotY(0.0f);
+                segment.setRotZ(0.0f);
+            }
         }
     }
 

@@ -6,8 +6,6 @@
   "death.attack.wotw.heat_ray.player": "%1$s was burned by the Heat-Ray of %2$s",
   "entity.wotw.smoke_canister": "Black Smoke Canister",
   "entity.wotw.tripod": "Martian Tripod",
-  "hud.wotw.tripod.hull": "Hull",
-  "hud.wotw.tripod.leg": "Leg %s",
   "item.wotw.smoke_canister": "Black Smoke Canister",
   "item.wotw.tripod_spawn_egg": "Martian Tripod Spawn Egg",
   "itemGroup.wotw": "War of the Worlds",

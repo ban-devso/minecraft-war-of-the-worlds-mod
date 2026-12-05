@@ -6,8 +6,6 @@
   "death.attack.wotw.heat_ray.player": "%1$s сожжён тепловым лучом: %2$s",
   "entity.wotw.smoke_canister": "Канистра чёрного дыма",
   "entity.wotw.tripod": "Марсианский триножник",
-  "hud.wotw.tripod.hull": "Корпус",
-  "hud.wotw.tripod.leg": "Нога %s",
   "item.wotw.smoke_canister": "Канистра чёрного дыма",
   "item.wotw.tripod_spawn_egg": "Яйцо призыва триножника",
   "itemGroup.wotw": "Война миров",

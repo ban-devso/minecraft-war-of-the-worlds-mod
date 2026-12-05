@@ -13,22 +13,17 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import ru.ban.wotw.entity.TripodEntity;
-import ru.ban.wotw.entity.tripod.TripodGeometry;
+import ru.ban.wotw.entity.tripod.TripodLamps;
 
 /**
- * Фонари в глазах: в темноте от каждого глаза вниз-вперёд идёт конус света,
- * на земле — светлое пятно. Свет мира не меняется, только рисуется.
+ * Фонари в глазах: в темноте от каждого глаза идёт конус света, который водит
+ * по местности (направление — {@link TripodLamps}), на земле — светлое пятно.
+ * Свет мира не меняется, только рисуется.
  */
 final class LampRenderer {
     /** С этой темноты стёкла глаз горят. */
     static final float LIT_THRESHOLD = 0.35f;
 
-    /** Центры глаз в пространстве модели GeckoLib, пиксели (x инвертирован). */
-    private static final Vec3[] EYES_PX = {new Vec3(-10.4, 131.0, -10.4), new Vec3(10.4, 131.0, -10.4)};
-    private static final double EYE_OUTWARD_PX = 1.0;
-    private static final double PITCH_DOWN_RAD = Math.toRadians(28.0);
-    private static final double SPREAD_RAD = Math.toRadians(11.0);
-    private static final double RANGE = 48.0;
     private static final int CONE_SIDES = 16;
     private static final int CONE_STEPS = 6;
     private static final float[] LIGHT = {0.85f, 1.0f, 0.88f};
@@ -50,30 +45,28 @@ final class LampRenderer {
 
     static void render(TripodEntity tripod, float partialTick, PoseStack poseStack, MultiBufferSource buffers,
                        Vec3 origin, Vec3 camera, float night) {
-        if (night < LIT_THRESHOLD) {
+        if (night < LIT_THRESHOLD || tripod.isDowned()) {
             return;
         }
         float strength = (night - LIT_THRESHOLD) / (1.0f - LIT_THRESHOLD);
         float headYaw = Mth.rotLerp(partialTick, tripod.yHeadRotO, tripod.yHeadRot);
+        double time = tripod.level().getGameTime() + partialTick;
         VertexConsumer buffer = buffers.getBuffer(HeatRayRenderer.ADDITIVE);
         Matrix4f pose = poseStack.last().pose();
         Vec3 eye = camera.subtract(origin);
-        for (Vec3 px : EYES_PX) {
-            Vec3 outward = TripodGeometry.modelToWorld(Math.signum(px.x) * Math.sin(Math.PI / 4), 0.0,
-                    -Math.cos(Math.PI / 4), headYaw).normalize();
-            Vec3 lamp = TripodGeometry.modelPoint(origin, px, headYaw).add(outward.scale(EYE_OUTWARD_PX));
-            Vec3 dir = new Vec3(outward.x * Math.cos(PITCH_DOWN_RAD), -Math.sin(PITCH_DOWN_RAD),
-                    outward.z * Math.cos(PITCH_DOWN_RAD)).normalize();
-            BlockHitResult hit = tripod.level().clip(new ClipContext(lamp, lamp.add(dir.scale(RANGE)),
+        for (int i = 0; i < TripodLamps.EYES; i++) {
+            Vec3 lamp = TripodLamps.position(origin, i, headYaw);
+            Vec3 dir = TripodLamps.direction(i, headYaw, time, tripod.getId());
+            BlockHitResult hit = tripod.level().clip(new ClipContext(lamp, lamp.add(dir.scale(TripodLamps.RANGE)),
                     ClipContext.Block.VISUAL, ClipContext.Fluid.ANY, tripod));
-            double length = hit.getType() == HitResult.Type.MISS ? RANGE : hit.getLocation().distanceTo(lamp);
+            double length = hit.getType() == HitResult.Type.MISS ? TripodLamps.RANGE : hit.getLocation().distanceTo(lamp);
             Vec3 from = lamp.subtract(origin);
             HeatRayRenderer.disc(buffer, pose, from, eye, GLOW_RADIUS, LIGHT, 0.9f * strength);
-            cone(buffer, pose, from, dir, length, SPREAD_RAD, CONE_ALPHA * strength);
-            cone(buffer, pose, from, dir, length, SPREAD_RAD * 0.4, CORE_ALPHA * strength);
+            cone(buffer, pose, from, dir, length, TripodLamps.SPREAD_RAD, CONE_ALPHA * strength);
+            cone(buffer, pose, from, dir, length, TripodLamps.SPREAD_RAD * 0.4, CORE_ALPHA * strength);
             if (hit.getType() != HitResult.Type.MISS) {
                 Vec3 spot = hit.getLocation().subtract(origin).add(0.0, 0.05, 0.0);
-                float radius = (float) (length * Math.tan(SPREAD_RAD) * 1.3);
+                float radius = (float) (length * Math.tan(TripodLamps.SPREAD_RAD) * 1.3);
                 HeatRayRenderer.disc(buffer, pose, spot, spot.add(0.0, 1.0, 0.0), radius, LIGHT,
                         SPOT_ALPHA * strength);
             }

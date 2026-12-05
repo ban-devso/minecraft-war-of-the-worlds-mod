@@ -8,7 +8,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -29,24 +28,28 @@ import ru.ban.wotw.entity.tripod.TripodGeometry;
  */
 @EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
 public final class TripodHealthHud {
-    public static final String KEY_HULL = "hud.wotw.tripod.hull";
-    public static final String KEY_LEG = "hud.wotw.tripod.leg";
 
     private static final double AIM_RANGE = 128.0;
     private static final double HIT_RANGE = 96.0;
     private static final int SHOW_AFTER_HIT_TICKS = 100;
     private static final int FADE_TICKS = 20;
-    private static final int BAR_WIDTH = 182;
-    private static final int LEG_BAR_WIDTH = 56;
-    private static final int TOP = 22;
-    private static final int PANEL = 0xA0101214;
-    private static final int TRACK = 0xFF2A2C30;
-    private static final int HULL = 0xFFB02A20;
-    private static final int LEG_OK = 0xFF9AA0A8;
-    private static final int LEG_LOW = 0xFFC8862A;
-    private static final int LEG_BROKEN = 0xFF7A1A14;
-    private static final int TEXT = 0xFFE6E8EB;
-    private static final int TEXT_DIM = 0xFFA0A4AA;
+    private static final int BAR_WIDTH = 120;
+    private static final int BAR_HEIGHT = 3;
+    private static final int LEG_HEIGHT = 2;
+    private static final int LEG_GAP = 3;
+    private static final int LEG_SPACING = 6;
+    private static final int TOP = 14;
+    private static final int LABEL_HEIGHT = 8;
+    private static final float LABEL_SCALE = 0.75f;
+    private static final int OUTLINE = 0xC0000000;
+    private static final int TRACK = 0x80303338;
+    private static final int TICK = 0x60000000;
+    private static final int HULL_TOP = 0xFFE0483A;
+    private static final int HULL_BOTTOM = 0xFF8E1E16;
+    private static final int LEG_OK = 0xFFB4BAC2;
+    private static final int LEG_LOW = 0xFFE0A040;
+    private static final int LEG_BROKEN = 0xFF6E1812;
+    private static final int TEXT = 0xFFD8DCE0;
 
     private static final Map<TripodEntity, float[]> LAST = new WeakHashMap<>();
     private static TripodEntity shown;
@@ -145,36 +148,45 @@ public final class TripodHealthHud {
         Font font = mc.font;
         int centre = graphics.guiWidth() / 2;
         int left = centre - BAR_WIDTH / 2;
-        int top = TOP;
-
-        graphics.fill(left - 6, top - 4, left + BAR_WIDTH + 6, top + 42, fade(PANEL, alpha));
-        Component name = shown.getDisplayName();
         float health = Mth.clamp(shown.getHealth() / shown.getMaxHealth(), 0.0f, 1.0f);
-        graphics.drawString(font, name, centre - font.width(name) / 2, top, fade(TEXT, alpha), true);
-        int barTop = top + 11;
-        bar(graphics, left, barTop, BAR_WIDTH, 5, health, fade(HULL, alpha), alpha);
-        String percent = Math.round(health * 100) + "%";
-        Component hull = Component.translatable(KEY_HULL);
-        graphics.drawString(font, hull, left, barTop + 7, fade(TEXT_DIM, alpha), false);
-        graphics.drawString(font, percent, left + BAR_WIDTH - font.width(percent), barTop + 7,
-                fade(TEXT_DIM, alpha), false);
 
-        int legTop = barTop + 19;
-        int gap = (BAR_WIDTH - LEG_BAR_WIDTH * TripodGeometry.LEGS) / (TripodGeometry.LEGS - 1);
+        // Подпись мелким шрифтом: имя и процент
+        String label = shown.getDisplayName().getString().toUpperCase() + "  " + Math.round(health * 100) + "%";
+        graphics.pose().pushPose();
+        graphics.pose().translate(centre, TOP, 0.0f);
+        graphics.pose().scale(LABEL_SCALE, LABEL_SCALE, 1.0f);
+        graphics.drawString(font, label, -font.width(label) / 2, 0, fade(TEXT, alpha), true);
+        graphics.pose().popPose();
+
+        int barTop = TOP + LABEL_HEIGHT;
+        frame(graphics, left, barTop, BAR_WIDTH, BAR_HEIGHT, alpha);
+        int filled = Math.round(BAR_WIDTH * health);
+        graphics.fillGradient(left, barTop, left + filled, barTop + BAR_HEIGHT, fade(HULL_TOP, alpha),
+                fade(HULL_BOTTOM, alpha));
+        for (int q = 1; q < 4; q++) {
+            int x = left + BAR_WIDTH * q / 4;
+            graphics.fill(x, barTop, x + 1, barTop + BAR_HEIGHT, fade(TICK, alpha));
+        }
+
+        int legTop = barTop + BAR_HEIGHT + LEG_GAP;
+        int legWidth = (BAR_WIDTH - LEG_SPACING * (TripodGeometry.LEGS - 1)) / TripodGeometry.LEGS;
         for (int i = 0; i < TripodGeometry.LEGS; i++) {
             float leg = Mth.clamp(shown.legHealthRatio(i), 0.0f, 1.0f);
-            int x = left + i * (LEG_BAR_WIDTH + gap);
+            int x = left + i * (legWidth + LEG_SPACING);
+            frame(graphics, x, legTop, legWidth, LEG_HEIGHT, alpha);
             int colour = leg <= 0.0f ? LEG_BROKEN : leg < 0.35f ? LEG_LOW : LEG_OK;
-            bar(graphics, x, legTop, LEG_BAR_WIDTH, 3, leg, fade(colour, alpha), alpha);
-            Component label = Component.translatable(KEY_LEG, i + 1);
-            graphics.drawString(font, label, x, legTop + 5, fade(TEXT_DIM, alpha), false);
+            if (leg <= 0.0f) {
+                graphics.fill(x, legTop, x + legWidth, legTop + LEG_HEIGHT, fade(colour, alpha));
+            } else {
+                graphics.fill(x, legTop, x + Math.round(legWidth * leg), legTop + LEG_HEIGHT, fade(colour, alpha));
+            }
         }
     }
 
-    private static void bar(GuiGraphics graphics, int x, int y, int width, int height, float value, int colour,
-                            float alpha) {
+    /** Тонкая тёмная рамка и подложка полосы. */
+    private static void frame(GuiGraphics graphics, int x, int y, int width, int height, float alpha) {
+        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, fade(OUTLINE, alpha));
         graphics.fill(x, y, x + width, y + height, fade(TRACK, alpha));
-        graphics.fill(x, y, x + Math.round(width * value), y + height, colour);
     }
 
     private static int fade(int argb, float alpha) {

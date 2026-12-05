@@ -1,5 +1,7 @@
 package ru.ban.wotw.weapon;
 
+import java.util.List;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -181,6 +183,14 @@ public final class TentacleGrab {
             cooldown = COOLDOWN_TICKS;
             setPhase(Phase.RETRACT);
         }
+    }
+
+    /** Сбитая машина: клетка разбита, все пленники на свободе, щупальце замирает. */
+    public void freeAll() {
+        for (Entity passenger : List.copyOf(owner.getPassengers())) {
+            drop(passenger);
+        }
+        setPhase(Phase.IDLE);
     }
 
     /** Место пленника: подъём от точки захвата или сиденье клетки. */

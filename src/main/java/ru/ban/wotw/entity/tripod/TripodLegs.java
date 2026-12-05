@@ -14,6 +14,7 @@ public final class TripodLegs {
     private static final double STEP_TRIGGER = 1.0;
     private static final double IDLE_TRIGGER = 2.0;
     private static final double MIN_LIFT = 2.5;
+    private static final double BROKEN_LIFT = 0.6;
     private static final double LIFT_CLEARANCE = 1.5;
     private static final int ARC_SAMPLES = 5;
     /** Стопа, отставшая сильнее, останавливает корпус, пока не будет переставлена. */
@@ -36,7 +37,10 @@ public final class TripodLegs {
     private Vec3 stepFrom = Vec3.ZERO;
     private Vec3 stepTo = Vec3.ZERO;
     private double stepLift;
+    private int stepTicks = STEP_TICKS;
     private int nextLeg;
+    /** Подбитые ноги волочатся: шаг вдвое дольше и почти без подъёма. */
+    private final boolean[] broken = new boolean[TripodGeometry.LEGS];
 
     public boolean isReady() {
         return feet[0] != null;
@@ -51,7 +55,11 @@ public final class TripodLegs {
     }
 
     public float stepProgress() {
-        return stepLeg < 0 ? 0.0f : (float) stepTick / STEP_TICKS;
+        return stepLeg < 0 ? 0.0f : (float) stepTick / stepTicks;
+    }
+
+    public void setBroken(int leg, boolean value) {
+        broken[leg] = value;
     }
 
     public void reset(Level level, Vec3 base, float yaw) {
@@ -179,7 +187,8 @@ public final class TripodLegs {
         stepTick = 0;
         stepFrom = feet[leg];
         stepTo = target;
-        stepLift = liftFor(level, stepFrom, stepTo);
+        stepLift = broken[leg] ? BROKEN_LIFT : liftFor(level, stepFrom, stepTo);
+        stepTicks = broken[leg] ? STEP_TICKS * 2 : STEP_TICKS;
         nextLeg = (leg + 1) % feet.length;
     }
 
@@ -221,7 +230,7 @@ public final class TripodLegs {
         double eased = t * t * (3.0 - 2.0 * t);
         Vec3 flat = stepFrom.lerp(stepTo, eased);
         feet[stepLeg] = flat.add(0.0, stepLift * Math.sin(Math.PI * t), 0.0);
-        if (stepTick >= STEP_TICKS) {
+        if (stepTick >= stepTicks) {
             feet[stepLeg] = stepTo;
             stepLeg = -1;
         }
