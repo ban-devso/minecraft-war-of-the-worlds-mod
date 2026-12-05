@@ -122,9 +122,8 @@ public final class TripodLegs {
     }
 
     /**
-     * Высота основания корпуса: по опорам и так, чтобы все ноги дотягивались.
-     * Не ниже рельефа под корпусом — это важнее длины ног: перерастянутая нога
-     * переставится первой.
+     * Высота основания корпуса: по опорам, не ниже рельефа под корпусом и так,
+     * чтобы все ноги дотягивались.
      */
     public double bodyBaseY(Level level, Vec3 base, float yaw) {
         double sum = 0.0;
@@ -138,11 +137,14 @@ public final class TripodLegs {
             double vertical = Math.sqrt(Math.max(0.0, reach * reach - horizontal * horizontal));
             maxBase = Math.min(maxBase, support.y + TripodGeometry.ANKLE + vertical - TripodGeometry.HIP_HEIGHT);
         }
-        double desired = Math.min(sum / feet.length, maxBase);
+        double desired = sum / feet.length;
         TripodTerrain.Surface under = TripodTerrain.sample(level, base.x, base.z);
         if (under != null) {
             desired = Math.max(desired, under.ground() + BODY_CLEARANCE - TripodGeometry.BODY_BOTTOM);
         }
+        // Если зазор и длина ног спорят (навес, тонкая площадка), побеждают ноги:
+        // корпус пройдёт сквозь навес, но машина не повиснет без опоры
+        desired = Math.min(desired, maxBase);
         return base.y + Mth.clamp(desired - base.y, -MAX_BODY_RISE, MAX_BODY_RISE);
     }
 
