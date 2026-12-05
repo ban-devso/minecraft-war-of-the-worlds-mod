@@ -6,6 +6,7 @@
 """
 import json
 import math
+import os
 import random
 import struct
 import sys
@@ -31,6 +32,9 @@ ARM_SEGMENTS = 10
 ARM_SEG_LEN = 4.5
 
 TEX = 256
+# Текстура — атлас: образцы кубов в левом верхнем углу TEX×TEX, остальное — тайлы
+# материалов сеток (tools/model/tripod_mesh.py, mesh_textures.py)
+ATLAS = 1024
 SWATCH = 32
 POLY_SIDES = 16
 # Шаг по высоте между перекрывающимися полосами многоугольника: убирает мерцание граней
@@ -372,7 +376,7 @@ def build_geo():
     for i, yaw in enumerate(LEG_YAWS):
         bones += leg_bones(i, yaw)
     return {"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry.tripod", "texture_width": TEX, "texture_height": TEX,
+        "description": {"identifier": "geometry.tripod", "texture_width": ATLAS, "texture_height": ATLAS,
                         "visible_bounds_width": 32, "visible_bounds_height": 12,
                         "visible_bounds_offset": [0, 5, 0]},
         "bones": bones}]}
@@ -478,7 +482,8 @@ def paint_decal(name, u, v):
 
 
 def build_texture():
-    pixels = [[(0, 0, 0, 0)] * TEX for _ in range(TEX)]
+    import mesh_textures
+    pixels = [[(0, 0, 0, 0)] * ATLAS for _ in range(ATLAS)]
     for name, (x0, y0) in SW_POS.items():
         mat, _, variant = name.partition(":")
         for py in range(SWATCH):
@@ -493,12 +498,13 @@ def build_texture():
                 s *= 1 + 0.05 * _noise(x0 + px, y0 + py, 7)
                 r, g, b = MATERIALS[mat]
                 pixels[y0 + py][x0 + px] = (min(255, int(r * s)), min(255, int(g * s)), min(255, int(b * s)), 255)
+    mesh_textures.paint(pixels)
     rows = [bytes([0]) + b"".join(bytes(p) for p in row) for row in pixels]
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", TEX, TEX, 8, 6, 0, 0, 0))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", ATLAS, ATLAS, 8, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
 
 
@@ -509,6 +515,12 @@ def main(assets):
         json.dump(build_animation(), f, indent=1)
     with open(f"{assets}/textures/entity/tripod.png", "wb") as f:
         f.write(build_texture())
+    import tripod_mesh
+    mesh = tripod_mesh.build()
+    os.makedirs(f"{assets}/mesh", exist_ok=True)
+    with open(f"{assets}/mesh/tripod.json", "w") as f:
+        json.dump(mesh.to_json(), f, separators=(",", ":"))
+    print(f"mesh: {mesh.count()} quads in {len(mesh.parts)} bones")
     kr, ky = solve_knee()
     print(f"rest knee: r={kr:.3f} y={ky:.3f}")
 

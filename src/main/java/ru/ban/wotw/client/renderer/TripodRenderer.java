@@ -1,23 +1,58 @@
 package ru.ban.wotw.client.renderer;
 
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.phys.Vec3;
+import ru.ban.wotw.client.model.TripodMesh;
 import ru.ban.wotw.client.model.TripodModel;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
+import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 /** Модель собрана в масштабе 1:3, рендерер доводит её до ~30 блоков. */
 public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     private static final float SHADOW_RADIUS = 4.0f;
 
+    private final Vector3f position = new Vector3f();
+    private final Vector3f normal = new Vector3f();
+
     public TripodRenderer(EntityRendererProvider.Context context) {
         super(context, new TripodModel());
         withScale(TripodGeometry.MODEL_SCALE);
         this.shadowRadius = SHADOW_RADIUS;
+    }
+
+    /** Кость с гладкой сеткой рисуется сеткой, без сетки — кубами из geo.json. */
+    @Override
+    public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight,
+                                  int packedOverlay, int colour) {
+        if (bone.isHidden()) {
+            return;
+        }
+        TripodMesh.Part part = TripodMesh.part(bone.getName());
+        if (part == null) {
+            super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+            return;
+        }
+        Matrix4f pose = poseStack.last().pose();
+        Matrix3f normalMatrix = poseStack.last().normal();
+        float[] p = part.positions();
+        float[] n = part.normals();
+        float[] uv = part.uvs();
+        for (int i = 0, count = part.vertexCount(); i < count; i++) {
+            pose.transformPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], position);
+            normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], normal).normalize();
+            buffer.addVertex(position.x, position.y, position.z, colour, uv[i * 2], uv[i * 2 + 1],
+                    packedOverlay, packedLight, normal.x, normal.y, normal.z);
+        }
     }
 
     @Override

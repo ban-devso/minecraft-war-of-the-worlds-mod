@@ -8,9 +8,11 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import ru.ban.wotw.client.model.TripodMesh;
 import ru.ban.wotw.client.particle.BlackSmokeParticle;
 import ru.ban.wotw.client.particle.SteamParticle;
 import ru.ban.wotw.client.renderer.TripodRenderer;
@@ -28,6 +30,11 @@ public final class WotwModClient {
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(WotwEntities.TRIPOD.get(), TripodRenderer::new);
         event.registerEntityRenderer(WotwEntities.SMOKE_CANISTER.get(), ThrownItemRenderer::new);
+    }
+
+    @SubscribeEvent
+    static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(TripodMesh.RELOAD);
     }
 
     @SubscribeEvent

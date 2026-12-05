@@ -4,8 +4,8 @@
   {
    "description": {
     "identifier": "geometry.tripod",
-    "texture_width": 256,
-    "texture_height": 256,
+    "texture_width": 1024,
+    "texture_height": 1024,
     "visible_bounds_width": 32,
     "visible_bounds_height": 12,
     "visible_bounds_offset": [
