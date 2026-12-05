@@ -370,6 +370,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     public void aiStep() {
         super.aiStep();
+        // Падение и подъём идут и у машины без ИИ (NoAI), поэтому здесь, а не в шаге ИИ
+        if (!level().isClientSide && downed) {
+            tickFall();
+        }
         if (!level().isClientSide && isNoAi() && !downed) {
             standStill();
         }
@@ -398,7 +402,6 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (downed) {
-            tickFall();
             return;
         }
         if (tickCount == ullaAnswerTick) {
@@ -969,6 +972,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         }
         rising = false;
         downed = false;
+        // Починенная машина оживает, даже если её призвали без ИИ
+        setNoAi(false);
         entityData.set(DATA_FALL, 0.0f);
         legs.reset(level(), position(), getYRot());
         if (owner == null) {
