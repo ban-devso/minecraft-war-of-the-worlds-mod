@@ -186,43 +186,85 @@ def eye(side):
             centered(pupil, [3.5, 3.5, 0.6], "slit", rotation=rot, pivot=pupil)]
 
 
+SHOULDER = (15.0, 130.0, 3.0)
+HEATRAY_SEGMENTS = 8
+HEATRAY_SEG_LEN = 4.0
+HEATRAY_CURL = -10.0
+LEFT_DROOP = (14, 14, 14, 14, 14, -16, -16, -16, -16, -16)
+
+
+def tentacle_chain(root, prefix, side, count, length, rotations, parent="hood"):
+    """Сегментное щупальце от плеча на боковой грани барабана.
+
+    side = +1 — левая сторона (+X в Blockbench), -1 — правая. Изгиб в покое
+    задаётся поворотами костей, анимация добавляет к нему волну.
+    Возвращает кости и точку конца прямой цепочки.
+    """
+    x0, y, z = SHOULDER[0] * side, SHOULDER[1], SHOULDER[2]
+    bones = [bone(root, [x0, y, z], parent, [centered([x0, y, z], [4.5, 4.5, 4.5], "joint")])]
+    chain_parent = root
+    x = x0 + 2.0 * side
+    for s in range(count):
+        w = 3.2 - s * (1.4 / count)
+        name = f"{prefix}{s}"
+        start = x if side > 0 else x - length
+        ring_x = x if side > 0 else x - 1
+        bones.append(bone(name, [x, y, z], chain_parent, [
+            cube([start, y - w / 2, z - w / 2], [length, w, w], "tentacle"),
+            cube([ring_x, y - w / 2 - 0.35, z - w / 2 - 0.35], [1, w + 0.7, w + 0.7], "joint")],
+            rotation=rotations[s]))
+        chain_parent = name
+        x += length * side
+    return bones, chain_parent, [x, y, z]
+
+
 def arm_bones():
-    """Левая рука: сегментное щупальце, шевелится анимацией."""
-    x0, y, z = 14.0, 132.0, -6.0
-    bones = [bone("arm_l", [x0, y, z], "hood", [centered([x0, y, z], [4, 4, 4], "joint")])]
-    parent = "arm_l"
-    x = x0 + 2
-    for s in range(ARM_SEGMENTS):
-        w = 3.2 - s * 0.16
-        name = f"arm_l_seg_{s}"
-        bones.append(bone(name, [x, y, z], parent, [
-            cube([x, y - w / 2, z - w / 2], [ARM_SEG_LEN, w, w], "tentacle"),
-            cube([x, y - w / 2 - 0.3, z - w / 2 - 0.3], [1, w + 0.6, w + 0.6], "joint")]))
-        parent = name
-        x += ARM_SEG_LEN
+    """Левая рука: свисающее S-образное щупальце."""
+    rotations = [[0, 0, d] for d in LEFT_DROOP]
+    bones, _, _ = tentacle_chain("arm_l", "arm_l_seg_", 1, ARM_SEGMENTS, ARM_SEG_LEN, rotations)
+    return bones
+
+
+def heatray_bones():
+    """Правая рука: такое же щупальце, загибается вперёд и держит генератор луча."""
+    rotations = [[0, HEATRAY_CURL, 0]] * HEATRAY_SEGMENTS
+    bones, last, tip = tentacle_chain("heatray_shoulder", "heatray_seg_", -1,
+                                      HEATRAY_SEGMENTS, HEATRAY_SEG_LEN, rotations)
+    bones[0]["rotation"] = [0, 0, 12]
+    tx, ty, tz = tip
+    # Запястье разворачивает камеру обратно вперёд
+    bones.append(bone("heatray_elbow", tip, last, [centered(tip, [3.5, 3.5, 3.5], "joint")],
+                      rotation=[0, -HEATRAY_CURL * HEATRAY_SEGMENTS, 0]))
+    cam = [tx - 3, ty + 1, tz]
+    bones.append(bone("heatray_camera", tip, "heatray_elbow", [
+        centered(cam, [7, 8, 8], "hull_dark"),
+        centered([cam[0], cam[1] + 4.5, cam[2]], [3, 2, 3], "joint"),
+        centered([cam[0], cam[1] - 0.5, cam[2] - 5.5], [5, 5, 3], "steel"),
+        centered([cam[0], cam[1] - 0.5, cam[2] - 7.3], [3.6, 3.6, 0.6], "lens")]))
+    bones.append(bone("muzzle", [cam[0], cam[1] - 0.5, cam[2] - 7.6], "heatray_camera"))
     return bones
 
 
 def cage_bones():
     """Клетка-решётка за корпусом, подвешена к воротнику."""
     cx, cz, half = 0.0, 24.0, 7.0
-    y0, y1 = 100.0, 114.0
+    y0, y1 = 112.0, 126.0
     bar = 0.7
     cubes = [centered([cx, y0 + 0.4, cz], [2 * half, 0.8, 2 * half], "cage"),
              centered([cx, y1 - 0.4, cz], [2 * half, 0.8, 2 * half], "cage"),
-             centered([cx, 116.5, 18], [1.4, 1.4, 12], "cage"),
-             centered([cx, 115, cz], [1.4, 3, 1.4], "cage")]
+             centered([cx, 128.5, 19], [1.4, 1.4, 12], "cage"),
+             centered([cx, 127, cz], [1.4, 3, 1.4], "cage")]
     steps = 6
     for i in range(steps):
         t = -half + 2 * half * i / (steps - 1)
         for px, pz in ((t, -half), (t, half), (-half, t), (half, t)):
             cubes.append(centered([cx + px, (y0 + y1) / 2, cz + pz], [bar, y1 - y0, bar], "cage"))
-    for ry in (107.0,):
+    for ry in ((y0 + y1) / 2,):
         for pz in (-half, half):
             cubes.append(centered([cx, ry, cz + pz], [2 * half, bar, bar], "cage"))
         for px in (-half, half):
             cubes.append(centered([cx + px, ry, cz], [bar, bar, 2 * half], "cage"))
-    bones = [bone("cage", [cx, 116, cz], "body", cubes)]
+    bones = [bone("cage", [cx, 128, cz], "body", cubes)]
     for s, (sx, sz) in enumerate(((-3.5, -3.5), (3.5, -3.5), (-3.5, 3.5), (3.5, 3.5))):
         bones.append(bone(f"seat_{s}", [cx + sx, y0 + 1, cz + sz], "cage"))
     return bones
@@ -251,18 +293,6 @@ def build_geo():
         bone("body", [0, HIP_HEIGHT, 0], "root", body_cubes),
         bone("hood", [0, 124, 0], "body", hood_cubes),
         bone("pilot_seat", [0, 130, 0], "hood"),
-        bone("heatray_shoulder", [-14, 132, -6], "hood",
-             [centered([-14, 132, -6], [4, 4, 4], "joint"),
-              centered([-19, 132, -6], [10, 2.5, 2.5], "steel")]),
-        bone("heatray_elbow", [-24, 132, -6], "heatray_shoulder",
-             [centered([-24, 132, -6], [4, 4, 4], "joint"),
-              centered([-24, 132, -12], [2.5, 2.5, 12], "steel")]),
-        bone("heatray_camera", [-24, 132, -18], "heatray_elbow",
-             [centered([-24, 133, -21], [7, 8, 8], "hull_dark"),
-              centered([-24, 137.5, -21], [3, 2, 3], "joint"),
-              centered([-24, 132.5, -26.5], [5, 5, 3], "steel"),
-              centered([-24, 132.5, -28.3], [3.6, 3.6, 0.6], "lens")]),
-        bone("muzzle", [-24, 132.5, -28.6], "heatray_camera"),
         bone("smoke_tube_l", [15, 119, -6], "body", [centered([15, 119, -11], [3, 3, 10], "steel")]),
         bone("smoke_muzzle_l", [15, 119, -16], "smoke_tube_l"),
         bone("smoke_tube_r", [-15, 119, -6], "body", [centered([-15, 119, -11], [3, 3, 10], "steel")]),
@@ -270,6 +300,7 @@ def build_geo():
     ]
     bones += cage_bones()
     bones += arm_bones()
+    bones += heatray_bones()
     for i in range(TENTACLES):
         bones += tentacle_bones(i)
     for i, yaw in enumerate(LEG_YAWS):
@@ -292,9 +323,14 @@ def build_animation():
                 f"math.cos(query.anim_time * 55 + {phase}) * {amp:.1f}"]}
     for s in range(ARM_SEGMENTS):
         tentacle[f"arm_l_seg_{s}"] = {"rotation": [
-            f"math.sin(query.anim_time * 40 + {s * 30}) * 6",
-            f"math.sin(query.anim_time * 50 + {s * 40}) * 10",
-            f"9 + math.sin(query.anim_time * 60 + {s * 35}) * 12"]}
+            f"math.sin(query.anim_time * 40 + {s * 30}) * 5",
+            f"math.sin(query.anim_time * 50 + {s * 40}) * 8",
+            f"math.sin(query.anim_time * 60 + {s * 35}) * 9"]}
+    for s in range(HEATRAY_SEGMENTS):
+        tentacle[f"heatray_seg_{s}"] = {"rotation": [
+            f"math.sin(query.anim_time * 35 + {s * 30}) * 3",
+            f"math.sin(query.anim_time * 45 + {s * 40}) * 4",
+            f"math.sin(query.anim_time * 55 + {s * 35}) * 4"]}
     return {"format_version": "1.8.0", "animations": {
         "animation.tripod.idle": {"loop": True, "animation_length": 8, "bones": tentacle}}}
 
