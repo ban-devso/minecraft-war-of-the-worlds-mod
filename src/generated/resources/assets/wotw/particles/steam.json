@@ -1,12 +1,12 @@
 {
   "textures": [
-    "minecraft:generic_7",
-    "minecraft:generic_6",
-    "minecraft:generic_5",
-    "minecraft:generic_4",
-    "minecraft:generic_3",
-    "minecraft:generic_2",
-    "minecraft:generic_1",
-    "minecraft:generic_0"
+    "wotw:steam_0",
+    "wotw:steam_1",
+    "wotw:steam_2",
+    "wotw:steam_3",
+    "wotw:steam_4",
+    "wotw:steam_5",
+    "wotw:steam_6",
+    "wotw:steam_7"
   ]
 }

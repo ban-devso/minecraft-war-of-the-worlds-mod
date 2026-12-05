@@ -79,6 +79,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final float HOOD_MAX_YAW = 120.0f;
     private static final float HOOD_AIM_TOLERANCE = 10.0f;
     private static final int CHARGE_PARTICLES = 3;
+    private static final int IMPACT_FLAMES = 3;
+    private static final float IMPACT_SPARK_CHANCE = 0.4f;
+    private static final float IMPACT_COLUMN_CHANCE = 0.3f;
     private static final DustParticleOptions CHARGE_DUST =
             new DustParticleOptions(new Vector3f(0.35f, 1.0f, 0.45f), 1.6f);
     private static final double TICKS_PER_SECOND = 20.0;
@@ -388,11 +391,26 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
                         m.z + random.nextGaussian() * 0.4, 0.0, 0.0, 0.0);
             }
         } else if (state == HeatRay.State.FIRING) {
-            Vec3 end = beamEnd();
-            level().addParticle(ParticleTypes.FLAME, end.x, end.y, end.z,
-                    random.nextGaussian() * 0.05, 0.08, random.nextGaussian() * 0.05);
-            level().addParticle(ParticleTypes.LARGE_SMOKE, end.x, end.y + 0.3, end.z, 0.0, 0.06, 0.0);
+            impactParticles(beamEnd());
             level().addParticle(CHARGE_DUST, muzzle().x, muzzle().y, muzzle().z, 0.0, 0.0, 0.0);
+        }
+    }
+
+    /** Точка попадания луча: языки огня, брызги искр и столб дыма. */
+    private void impactParticles(Vec3 end) {
+        for (int i = 0; i < IMPACT_FLAMES; i++) {
+            level().addParticle(ParticleTypes.FLAME, end.x + random.nextGaussian() * 0.3, end.y,
+                    end.z + random.nextGaussian() * 0.3,
+                    random.nextGaussian() * 0.06, 0.06 + random.nextDouble() * 0.1, random.nextGaussian() * 0.06);
+        }
+        if (random.nextFloat() < IMPACT_SPARK_CHANCE) {
+            level().addParticle(ParticleTypes.LAVA, end.x, end.y, end.z, 0.0, 0.0, 0.0);
+        }
+        level().addParticle(ParticleTypes.LARGE_SMOKE, end.x, end.y + 0.3, end.z,
+                random.nextGaussian() * 0.02, 0.08, random.nextGaussian() * 0.02);
+        if (random.nextFloat() < IMPACT_COLUMN_CHANCE) {
+            level().addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, end.x, end.y + 0.5, end.z,
+                    0.0, 0.07, 0.0);
         }
     }
 

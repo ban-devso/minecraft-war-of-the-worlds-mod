@@ -39,9 +39,11 @@ final class HeatRayRenderer {
     private static final float[] GLOW = {1.0f, 0.55f, 0.2f};
     private static final float[] CHARGE = {0.45f, 1.0f, 0.5f};
 
-    private static final float CORE_WIDTH = 0.18f;
-    private static final float GLOW_WIDTH = 0.9f;
-    private static final float GHOST_ALPHA = 0.4f;
+    private static final float CORE_WIDTH = 0.35f;
+    private static final float GLOW_WIDTH = 1.6f;
+    /** Половина ширины ядра в радианах угла зрения, ниже которой луч не сужается. */
+    private static final double MIN_ANGULAR_HALF_WIDTH = 0.004;
+    private static final float GHOST_ALPHA = 0.55f;
     private static final float VISIBLE_ALPHA = 1.0f;
     /** За столько тиков луч дотягивается от дула до цели. */
     private static final float EXTEND_TICKS = 3.0f;
@@ -50,9 +52,9 @@ final class HeatRayRenderer {
     private static final float WAVE_SPEED = 0.9f;
     private static final float WAVE_LENGTH = 0.7f;
     private static final int DISC_SIDES = 12;
-    private static final float CHARGE_FLARE = 1.6f;
-    private static final float MUZZLE_FLARE = 1.1f;
-    private static final float IMPACT_FLARE = 1.8f;
+    private static final float CHARGE_FLARE = 3.0f;
+    private static final float MUZZLE_FLARE = 1.8f;
+    private static final float IMPACT_FLARE = 3.2f;
 
     private HeatRayRenderer() {
     }
@@ -122,12 +124,14 @@ final class HeatRayRenderer {
         return width * 0.5f * (1.0f + 0.3f * Mth.sin(segment * WAVE_LENGTH - time * WAVE_SPEED));
     }
 
+    /** Издали луч не тоньше доли угла зрения, иначе он теряется в нитку. */
     private static Vec3 side(Vec3 dir, Vec3 toEye, float halfWidth) {
         Vec3 side = dir.cross(toEye);
         if (side.lengthSqr() < 1.0e-8) {
             side = dir.cross(new Vec3(0.0, 1.0, 0.0));
         }
-        return side.normalize().scale(halfWidth);
+        double width = Math.max(halfWidth, toEye.length() * MIN_ANGULAR_HALF_WIDTH * halfWidth / CORE_WIDTH);
+        return side.normalize().scale(width);
     }
 
     /** Круглое свечение к камере: яркий центр, прозрачный край. */
