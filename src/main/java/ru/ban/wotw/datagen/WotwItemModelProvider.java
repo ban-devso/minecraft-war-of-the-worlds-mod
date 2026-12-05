@@ -14,5 +14,6 @@ final class WotwItemModelProvider extends ItemModelProvider {
     @Override
     protected void registerModels() {
         spawnEggItem(WotwItems.TRIPOD_SPAWN_EGG.get());
+        basicItem(WotwItems.SMOKE_CANISTER.get());
     }
 }

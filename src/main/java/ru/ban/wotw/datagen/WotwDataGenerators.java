@@ -21,6 +21,11 @@ public final class WotwDataGenerators {
         generator.addProvider(client, new WotwLanguageProvider(output, WotwLanguageProvider.EN_US));
         generator.addProvider(client, new WotwLanguageProvider(output, WotwLanguageProvider.RU_RU));
         generator.addProvider(client, new WotwItemModelProvider(output, event.getExistingFileHelper()));
+        generator.addProvider(client, new WotwBlockStateProvider(output, event.getExistingFileHelper()));
+        generator.addProvider(client, new WotwParticleProvider(output, event.getExistingFileHelper()));
         generator.addProvider(event.includeServer(), new WotwDatapackProvider(output, event.getLookupProvider()));
+        generator.addProvider(event.includeServer(), WotwLootProvider.create(output, event.getLookupProvider()));
+        generator.addProvider(event.includeServer(),
+                new WotwBlockTagsProvider(output, event.getLookupProvider(), event.getExistingFileHelper()));
     }
 }

@@ -6,9 +6,12 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import ru.ban.wotw.client.particle.BlackSmokeParticle;
 import ru.ban.wotw.client.renderer.TripodRenderer;
 import ru.ban.wotw.config.WotwClientConfig;
 
@@ -23,5 +26,11 @@ public final class WotwModClient {
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(WotwEntities.TRIPOD.get(), TripodRenderer::new);
+        event.registerEntityRenderer(WotwEntities.SMOKE_CANISTER.get(), ThrownItemRenderer::new);
+    }
+
+    @SubscribeEvent
+    static void onRegisterParticles(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(WotwParticles.BLACK_SMOKE.get(), BlackSmokeParticle.Provider::new);
     }
 }

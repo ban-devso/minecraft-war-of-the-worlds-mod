@@ -1,5 +1,6 @@
 package ru.ban.wotw;
 
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
@@ -16,6 +17,11 @@ public final class WotwItems {
             "tripod_spawn_egg",
             props -> new DeferredSpawnEggItem(WotwEntities.TRIPOD, HULL_SILVER, HOOD_BRASS, props),
             new Item.Properties());
+
+    public static final DeferredItem<BlockItem> BLACK_POWDER = ITEMS.registerSimpleBlockItem(WotwBlocks.BLACK_POWDER);
+
+    /** Снаряд чёрного дыма; игроку не выдаётся, нужен для рендера летящей канистры. */
+    public static final DeferredItem<Item> SMOKE_CANISTER = ITEMS.registerSimpleItem("smoke_canister");
 
     private WotwItems() {
     }

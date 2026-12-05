@@ -20,7 +20,10 @@ public final class WotwCreativeTabs {
                     .title(Component.translatable(TITLE_KEY))
                     .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
                     .icon(() -> WotwItems.TRIPOD_SPAWN_EGG.get().getDefaultInstance())
-                    .displayItems((params, output) -> output.accept(WotwItems.TRIPOD_SPAWN_EGG.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(WotwItems.TRIPOD_SPAWN_EGG.get());
+                        output.accept(WotwItems.BLACK_POWDER.get());
+                    })
                     .build());
 
     private WotwCreativeTabs() {

@@ -9,16 +9,20 @@ import ru.ban.wotw.entity.TripodEntity;
 
 /**
  * Охота и атака: к цели — шагом, в досягаемости луча и при прямой видимости —
- * остановка и тепловой луч.
+ * остановка и тепловой луч. Спрятавшуюся цель забрасывает чёрным дымом.
  */
 public class TripodAttackGoal extends Goal {
     /** Стреляет с запасом, чтобы цель не выходила из луча при первом шаге. */
     private static final double ATTACK_RANGE_FACTOR = 0.8;
     private static final int REPATH_INTERVAL = 40;
     private static final int BEAM_REFRESH_TICKS = 40;
+    /** Спрятавшуюся цель машина забрасывает чёрным дымом. */
+    private static final double SMOKE_RANGE = 64.0;
+    private static final int SMOKE_COOLDOWN = 160;
 
     private final TripodEntity tripod;
     private int repathCooldown;
+    private int smokeCooldown;
 
     public TripodAttackGoal(TripodEntity tripod) {
         this.tripod = tripod;
@@ -62,6 +66,10 @@ public class TripodAttackGoal extends Goal {
             return;
         }
         tripod.heatRay().stop();
+        if (--smokeCooldown <= 0 && tripod.distanceToSqr(target) < SMOKE_RANGE * SMOKE_RANGE) {
+            smokeCooldown = SMOKE_COOLDOWN;
+            tripod.launchSmoke(target.position());
+        }
         if (--repathCooldown <= 0 || tripod.stride().isDone()) {
             repathCooldown = REPATH_INTERVAL;
             tripod.stride().moveTo(tripod.position(), target.position(), 1.0);

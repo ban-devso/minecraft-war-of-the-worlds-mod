@@ -23,6 +23,8 @@ import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodTerrain;
+import ru.ban.wotw.weapon.BlackSmokeCloud;
+import ru.ban.wotw.weapon.BlackSmokeManager;
 
 /** Команды /wotw. Ветка debug нужна для проверки без клиента: вывод идёт и в лог сервера. */
 @EventBusSubscriber(modid = WotwMod.MODID)
@@ -50,6 +52,10 @@ public final class WotwCommands {
                                         .then(Commands.argument("ticks", IntegerArgumentType.integer(1, MAX_FIRE_TICKS))
                                                 .executes(ctx -> fireTripods(ctx,
                                                         IntegerArgumentType.getInteger(ctx, "ticks"))))))
+                        .then(Commands.literal("smoke")
+                                .then(Commands.argument("target", Vec3Argument.vec3())
+                                        .executes(WotwCommands::smokeTripods)))
+                        .then(Commands.literal("clouds").executes(WotwCommands::listClouds))
                         .then(Commands.literal("walk")
                                 .then(Commands.argument("target", Vec2Argument.vec2())
                                         .executes(WotwCommands::walkTripods)))));
@@ -87,6 +93,23 @@ public final class WotwCommands {
         }
         report(ctx.getSource(), "heat ray: " + tripods.size() + " tripods aim at " + target + " for " + ticks + " ticks");
         return tripods.size();
+    }
+
+    private static int smokeTripods(CommandContext<CommandSourceStack> ctx) {
+        Vec3 target = Vec3Argument.getVec3(ctx, "target");
+        List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
+        tripods.forEach(t -> t.launchSmoke(target));
+        report(ctx.getSource(), "black smoke: " + tripods.size() + " canisters at " + target);
+        return tripods.size();
+    }
+
+    private static int listClouds(CommandContext<CommandSourceStack> ctx) {
+        List<BlackSmokeCloud> clouds = BlackSmokeManager.clouds(ctx.getSource().getLevel());
+        report(ctx.getSource(), "clouds: " + clouds.size());
+        for (BlackSmokeCloud cloud : clouds) {
+            report(ctx.getSource(), "cloud cells=" + cloud.cells() + " bounds=" + cloud.describe());
+        }
+        return clouds.size();
     }
 
     private static int walkTripods(CommandContext<CommandSourceStack> ctx) {

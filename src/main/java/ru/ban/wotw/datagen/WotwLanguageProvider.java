@@ -4,6 +4,7 @@ import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageType;
+import ru.ban.wotw.WotwBlocks;
 import ru.ban.wotw.WotwCreativeTabs;
 import ru.ban.wotw.WotwDamageTypes;
 import ru.ban.wotw.WotwEntities;
@@ -31,6 +32,9 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(WotwItems.TRIPOD_SPAWN_EGG.get().getDescriptionId(),
                 "Martian Tripod Spawn Egg", "Яйцо призыва триножника");
 
+        add(WotwBlocks.BLACK_POWDER.get().getDescriptionId(), "Black Powder", "Чёрный порошок");
+        add(WotwItems.SMOKE_CANISTER.get().getDescriptionId(), "Black Smoke Canister", "Канистра чёрного дыма");
+        add(WotwEntities.SMOKE_CANISTER.get().getDescriptionId(), "Black Smoke Canister", "Канистра чёрного дыма");
         addDeath(WotwDamageTypes.HEAT_RAY, "%1$s was burned by the Heat-Ray of %2$s",
                 "%1$s сожжён тепловым лучом: %2$s");
         addDeath(WotwDamageTypes.BLACK_SMOKE, "%1$s choked on the Black Smoke of %2$s",

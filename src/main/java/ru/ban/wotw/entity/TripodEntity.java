@@ -13,6 +13,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -41,6 +42,8 @@ import ru.ban.wotw.entity.tripod.LegSolver;
 import ru.ban.wotw.entity.tripod.TripodDamage;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodLegs;
+import ru.ban.wotw.WotwEntities;
+import ru.ban.wotw.weapon.Ballistics;
 import ru.ban.wotw.weapon.HeatRay;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -108,6 +111,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     private double walked;
     private int nextUllaTick;
+    private boolean smokeFromLeft;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
     private final Vec3[] footCurr = new Vec3[TripodGeometry.LEGS];
 
@@ -285,6 +289,20 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         float relative = Mth.clamp(Mth.wrapDegrees(desired - yBodyRot), -HOOD_MAX_YAW, HOOD_MAX_YAW);
         yHeadRot = Mth.approachDegrees(yHeadRot, yBodyRot + relative, HOOD_TURN_RATE);
         return aim != null && Math.abs(Mth.wrapDegrees(desired - yHeadRot)) < HOOD_AIM_TOLERANCE;
+    }
+
+    /**
+     * Пускает канистру чёрного дыма из трубы (поочерёдно левой и правой)
+     * по баллистической дуге к точке.
+     */
+    public void launchSmoke(Vec3 target) {
+        Vec3 px = smokeFromLeft ? TripodGeometry.SMOKE_MUZZLE_L_PX : TripodGeometry.SMOKE_MUZZLE_R_PX;
+        smokeFromLeft = !smokeFromLeft;
+        Vec3 from = TripodGeometry.modelPoint(position(), px, yBodyRot);
+        SmokeCanisterEntity canister = new SmokeCanisterEntity(WotwEntities.SMOKE_CANISTER.get(), this, from, level());
+        canister.setDeltaMovement(Ballistics.launchVelocity(from, target, SmokeCanisterEntity.GRAVITY));
+        level().addFreshEntity(canister);
+        playSound(SoundEvents.DISPENSER_LAUNCH, 3.0f, 0.5f);
     }
 
     public HeatRay heatRay() {

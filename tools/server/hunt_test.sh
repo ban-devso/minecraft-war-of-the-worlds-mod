@@ -4,7 +4,9 @@
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 r() { python3 -I "$ROOT/tools/server/rcon.py" "$@"; }
 for _ in $(seq 1 180); do r "list" > /dev/null 2>&1 && break; sleep 1; done
-r "forceload add -120 -120 119 119" "gamerule mobGriefing true" "weather clear" "time set day" \
+r "forceload add -120 -120 119 119" > /dev/null
+sleep 3
+r "gamerule mobGriefing true" "weather clear" "time set day" \
   "kill @e[type=wotw:tripod]" "kill @e[type=villager]" "kill @e[type=iron_golem]" > /dev/null
 r "summon wotw:tripod -70 120 -70" "summon wotw:tripod 60 120 60" > /dev/null
 sleep 6

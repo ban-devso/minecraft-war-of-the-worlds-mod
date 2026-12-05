@@ -7,6 +7,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import ru.ban.wotw.entity.SmokeCanisterEntity;
 import ru.ban.wotw.entity.TripodEntity;
 
 public final class WotwEntities {
@@ -24,6 +25,18 @@ public final class WotwEntities {
                     .clientTrackingRange(TRIPOD_TRACKING_RANGE)
                     .fireImmune()
                     .build(WotwMod.id("tripod").toString()));
+
+    private static final int CANISTER_TRACKING_RANGE = 8;
+    private static final int CANISTER_UPDATE_INTERVAL = 2;
+    private static final float CANISTER_SIZE = 0.5f;
+
+    public static final DeferredHolder<EntityType<?>, EntityType<SmokeCanisterEntity>> SMOKE_CANISTER =
+            ENTITIES.register("smoke_canister", () -> EntityType.Builder
+                    .<SmokeCanisterEntity>of(SmokeCanisterEntity::new, MobCategory.MISC)
+                    .sized(CANISTER_SIZE, CANISTER_SIZE)
+                    .clientTrackingRange(CANISTER_TRACKING_RANGE)
+                    .updateInterval(CANISTER_UPDATE_INTERVAL)
+                    .build(WotwMod.id("smoke_canister").toString()));
 
     private WotwEntities() {
     }
