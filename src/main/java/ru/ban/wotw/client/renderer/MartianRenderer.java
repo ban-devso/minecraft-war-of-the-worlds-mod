@@ -19,8 +19,8 @@ import ru.ban.wotw.entity.MartianEntity;
 public class MartianRenderer extends EntityRenderer<MartianEntity> {
     private static final ResourceLocation TEXTURE = WotwMod.id("textures/entity/martian.png");
     /** Корень пучков щупалец (у рта), блоки модели. */
-    private static final float ROOT_Y = 9.0f / 16.0f;
-    private static final float ROOT_Z = -10.0f / 16.0f;
+    private static final float ROOT_Y = 6.5f / 16.0f;
+    private static final float ROOT_Z = -12.7f / 16.0f;
 
     public MartianRenderer(EntityRendererProvider.Context context) {
         super(context);

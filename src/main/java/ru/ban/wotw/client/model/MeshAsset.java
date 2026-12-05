@@ -43,8 +43,8 @@ public final class MeshAsset {
     private final ResourceLocation location;
     private Map<String, Part> parts;
 
-    /** Вершины по четыре на квад: позиции xyz, нормали xyz, UV. */
-    public record Part(float[] positions, float[] normals, float[] uvs) {
+    /** Вершины по четыре на квад: позиции xyz, нормали xyz, UV; shades — запечённое затенение или null. */
+    public record Part(float[] positions, float[] normals, float[] uvs, float[] shades) {
         public int vertexCount() {
             return positions.length / 3;
         }
@@ -69,12 +69,22 @@ public final class MeshAsset {
         float[] p = part.positions();
         float[] n = part.normals();
         float[] uv = part.uvs();
+        float[] shades = part.shades();
         for (int i = 0, count = part.vertexCount(); i < count; i++) {
             pose.transformPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], POSITION);
             normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], NORMAL).normalize();
-            buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, colour, uv[i * 2], uv[i * 2 + 1],
+            int vertexColour = shades == null ? colour : shade(colour, shades[i]);
+            buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, vertexColour, uv[i * 2], uv[i * 2 + 1],
                     overlay, light, NORMAL.x, NORMAL.y, NORMAL.z);
         }
+    }
+
+    /** ARGB, умноженный по каналам RGB на затенение 0…1. */
+    private static int shade(int argb, float k) {
+        int r = Math.round(((argb >> 16) & 0xFF) * k);
+        int g = Math.round(((argb >> 8) & 0xFF) * k);
+        int b = Math.round((argb & 0xFF) * k);
+        return (argb & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
     /** Та же сетка цветом без текстуры — для свечения поверх (аддитивный тип рендера). */
@@ -94,7 +104,8 @@ public final class MeshAsset {
             for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
                 JsonObject part = entry.getValue().getAsJsonObject();
                 result.put(entry.getKey(), new Part(floats(part.getAsJsonArray("v")),
-                        floats(part.getAsJsonArray("n")), floats(part.getAsJsonArray("uv"))));
+                        floats(part.getAsJsonArray("n")), floats(part.getAsJsonArray("uv")),
+                        part.has("s") ? floats(part.getAsJsonArray("s")) : null));
             }
         } catch (IOException | RuntimeException e) {
             WotwMod.LOGGER.error("mesh {} not loaded", location, e);

@@ -35,6 +35,7 @@ public class CylinderRenderer extends EntityRenderer<CylinderEntity> {
         MeshAsset.Part hull = MeshAsset.CYLINDER.part("hull");
         MeshAsset.Part hole = MeshAsset.CYLINDER.part("hole");
         MeshAsset.Part lid = MeshAsset.CYLINDER.part("lid");
+        MeshAsset.Part seams = MeshAsset.CYLINDER.part("seams");
         if (hull == null) {
             return;
         }
@@ -47,6 +48,9 @@ public class CylinderRenderer extends EntityRenderer<CylinderEntity> {
         float heat = cylinder.heat();
         int light = heat > 0.2f ? 0xF000F0 : packedLight;
         MeshAsset.draw(poseStack, hull, buffer, light, OverlayTexture.NO_OVERLAY, -1);
+        if (seams != null) {
+            MeshAsset.draw(poseStack, seams, buffer, light, OverlayTexture.NO_OVERLAY, -1);
+        }
         if (hole != null) {
             MeshAsset.draw(poseStack, hole, buffer, packedLight, OverlayTexture.NO_OVERLAY, -1);
         }
@@ -59,7 +63,11 @@ public class CylinderRenderer extends EntityRenderer<CylinderEntity> {
         if (heat > 0.0f) {
             VertexConsumer glow = buffers.getBuffer(HeatRayRenderer.ADDITIVE);
             float pulse = 0.85f + 0.15f * Mth.sin((cylinder.tickCount + partialTick) * 0.3f);
-            MeshAsset.drawGlow(poseStack, hull, glow, 1.0f, 0.42f, 0.12f, 0.55f * heat * pulse);
+            MeshAsset.drawGlow(poseStack, hull, glow, 1.0f, 0.42f, 0.12f, 0.45f * heat * pulse);
+            if (seams != null) {
+                // Швы колец раскалены сильнее всего и остывают последними
+                MeshAsset.drawGlow(poseStack, seams, glow, 1.0f, 0.75f, 0.35f, Math.min(1.0f, 1.6f * (float) Math.sqrt(heat)));
+            }
         }
         poseStack.popPose();
         super.render(cylinder, entityYaw, partialTick, poseStack, buffers, packedLight);

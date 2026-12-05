@@ -43,13 +43,22 @@ class Mesh:
     def to_json(self):
         out = {}
         for bone, quads in self.parts.items():
-            v, n, uv = [], [], []
+            v, n, uv, sh = [], [], [], []
+            shaded = False
             for quad in quads:
-                for (p, nrm, (tu, tv)) in quad:
+                for vertex in quad:
+                    p, nrm, (tu, tv) = vertex[0], vertex[1], vertex[2]
                     v += [round(-p[0] / 16, 5), round(p[1] / 16, 5), round(p[2] / 16, 5)]
                     n += [round(-nrm[0], 4), round(nrm[1], 4), round(nrm[2], 4)]
                     uv += [round(tu, 6), round(tv, 6)]
-            out[bone] = {"v": v, "n": n, "uv": uv}
+                    # Четвёртый элемент вершины — запечённое затенение (впадины, низ у земли)
+                    shade = vertex[3] if len(vertex) > 3 else 1.0
+                    shaded = shaded or shade < 0.999
+                    sh.append(round(shade, 3))
+            part = {"v": v, "n": n, "uv": uv}
+            if shaded:
+                part["s"] = sh
+            out[bone] = part
         return {"atlas": self.atlas, "parts": out}
 
     def count(self):
@@ -437,3 +446,43 @@ def build():
     arms(mesh)
     cage(mesh)
     return mesh
+
+
+# ---------- рельефные поверхности ----------
+
+def surface(mesh, bone, tile, rows, cols, position, shade=None, closed_u=True, u_repeat=1.0, v_repeat=1.0):
+    """Сетка rows×cols точек position(i, j) (i — вдоль, j — по кругу).
+
+    Нормали считаются по готовой (уже выдавленной) форме центральными
+    разностями, поэтому рельеф освещается честно. shade(i, j, p) — запечённое
+    затенение вершины 0…1. closed_u — столбцы замкнуты в кольцо.
+    """
+    grid = [[position(i, j) for j in range(cols)] for i in range(rows)]
+
+    def at(i, j):
+        i = max(0, min(rows - 1, i))
+        j = j % cols if closed_u else max(0, min(cols - 1, j))
+        return grid[i][j]
+
+    normals = [[None] * cols for _ in range(rows)]
+    for i in range(rows):
+        for j in range(cols):
+            du = sub(at(i, j + 1), at(i, j - 1))
+            dv = sub(at(i + 1, j), at(i - 1, j))
+            nrm = cross(du, dv)
+            normals[i][j] = norm(nrm) if dot(nrm, nrm) > 1e-12 else (0.0, 1.0, 0.0)
+    quads = mesh.quads(bone)
+    jmax = cols if closed_u else cols - 1
+    for i in range(rows - 1):
+        for j in range(jmax):
+            j1 = (j + 1) % cols
+            ring = []
+            for (a, b, jj) in ((i, j, j), (i, j1, j + 1), (i + 1, j1, j + 1), (i + 1, j, j)):
+                u = (jj / (cols if closed_u else cols - 1)) * u_repeat
+                v = (a / (rows - 1)) * v_repeat
+                u = u - math.floor(u) if u_repeat > 1.0 and u > 1.0 else u
+                vtx = (grid[a][b], normals[a][b], mesh.uv(tile, min(u, 1.0), min(v, 1.0)))
+                if shade:
+                    vtx = vtx + (shade(a, b, grid[a][b]),)
+                ring.append(vtx)
+            quads.append(ring)
