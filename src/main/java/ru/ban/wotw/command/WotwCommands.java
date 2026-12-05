@@ -1,0 +1,88 @@
+package ru.ban.wotw.command;
+
+import java.util.List;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.Vec2Argument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import ru.ban.wotw.WotwEntities;
+import ru.ban.wotw.WotwMod;
+import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.entity.tripod.TripodGeometry;
+import ru.ban.wotw.entity.tripod.TripodTerrain;
+
+/** Команды /wotw. Ветка debug нужна для проверки без клиента: вывод идёт и в лог сервера. */
+@EventBusSubscriber(modid = WotwMod.MODID)
+public final class WotwCommands {
+    private static final int OP_LEVEL = 2;
+
+    private WotwCommands() {
+    }
+
+    @SubscribeEvent
+    static void onRegister(RegisterCommandsEvent event) {
+        register(event.getDispatcher());
+    }
+
+    private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal(WotwMod.MODID)
+                .requires(source -> source.hasPermission(OP_LEVEL))
+                .then(Commands.literal("debug")
+                        .then(Commands.literal("tripods").executes(WotwCommands::listTripods))
+                        .then(Commands.literal("walk")
+                                .then(Commands.argument("target", Vec2Argument.vec2())
+                                        .executes(WotwCommands::walkTripods)))));
+    }
+
+    private static int listTripods(CommandContext<CommandSourceStack> ctx) {
+        List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
+        report(ctx.getSource(), "tripods: " + tripods.size());
+        for (TripodEntity t : tripods) {
+            Vec3 wp = t.stride().finalWaypoint();
+            TripodTerrain.Surface ground = TripodTerrain.sample(t.level(), t.getX(), t.getZ());
+            report(ctx.getSource(), String.format(
+                    "tripod #%d pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
+                            + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s",
+                    t.getId(), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
+                    wp == null ? "-" : String.format("%.0f %.0f %.0f", wp.x, wp.y, wp.z),
+                    t.steppingLeg(), t.getHealth(),
+                    ground == null ? "?" : ground.ground(), ground == null ? "?" : ground.fluidDepth(),
+                    ground == null ? "?" : String.format("%.1f", t.getY() + TripodGeometry.BODY_BOTTOM - ground.ground()),
+                    t.legStretch(), t.legSpeedFactor(),
+                    t.stride().nextWaypoint() == null ? "-" : String.format("%.0f %.0f",
+                            t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
+        }
+        return tripods.size();
+    }
+
+    private static int walkTripods(CommandContext<CommandSourceStack> ctx) {
+        Vec2 target = Vec2Argument.getVec2(ctx, "target");
+        List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
+        for (TripodEntity t : tripods) {
+            boolean planned = t.stride().moveTo(t.position(), new Vec3(target.x, t.getY(), target.y), 1.0);
+            report(ctx.getSource(), "tripod #" + t.getId() + " planned=" + planned
+                    + " waypoints→" + t.stride().finalWaypoint());
+        }
+        return tripods.size();
+    }
+
+    private static List<? extends TripodEntity> tripods(ServerLevel level) {
+        return level.getEntities(WotwEntities.TRIPOD.get(), Entity::isAlive);
+    }
+
+    private static void report(CommandSourceStack source, String text) {
+        WotwMod.LOGGER.info("[wotw] {}", text);
+        source.sendSuccess(() -> Component.literal(text), false);
+    }
+}
