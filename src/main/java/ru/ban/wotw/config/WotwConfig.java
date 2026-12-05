@@ -103,7 +103,7 @@ public final class WotwConfig {
 
     public static final ModConfigSpec.DoubleValue NIGHTLY_CHANCE = BUILDER
             .comment("Вероятность падения цилиндра за ночь")
-            .defineInRange("nightlyChance", 0.1, 0.0, 1.0);
+            .defineInRange("nightlyChance", 0.2, 0.0, 1.0);
 
     public static final ModConfigSpec.IntValue LANDING_MIN_DISTANCE = BUILDER
             .comment("Наименьшее расстояние от игрока до места падения")
