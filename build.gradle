@@ -36,6 +36,21 @@ repositories {
             includeGroup('com.eliotlash.mclib')
         }
     }
+    maven {
+        name = 'CurseMaven'
+        url = 'https://cursemaven.com'
+        content {
+            includeGroup('curse.maven')
+        }
+    }
+}
+
+// Референсный мод Ground Zero Tripods: только для ручного сравнения в
+// отдельном клиенте runClientRef, в сборку и runServer не попадает.
+configurations {
+    referenceMod {
+        transitive = false
+    }
 }
 
 base {
@@ -64,6 +79,11 @@ neoForge {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        clientRef {
+            client()
+            gameDirectory = project.file('run-ref')
         }
 
         server {
@@ -129,6 +149,8 @@ configurations {
 }
 
 dependencies {
+    referenceMod 'curse.maven:ground-zero-tripods-1802816:10040987'
+
     // GeckoLib: models, bones and animations for the tripod, Martians and the cylinder
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
 
@@ -211,4 +233,12 @@ idea {
         downloadSources = true
         downloadJavadoc = true
     }
+}
+
+tasks.register('installReferenceMod', Sync) {
+    from configurations.referenceMod
+    into 'run-ref/mods'
+}
+tasks.matching { it.name == 'runClientRef' }.configureEach {
+    dependsOn 'installReferenceMod'
 }
