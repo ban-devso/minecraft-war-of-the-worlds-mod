@@ -767,6 +767,16 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         }
     }
 
+    /** Стрелок демаскировал себя выстрелом: машина идёт на него и помнит его, даже ночью без света. */
+    public void alertTo(LivingEntity source) {
+        if (downed || source == getTarget()) {
+            targetSeenTick = tickCount;
+            return;
+        }
+        setTarget(source);
+        targetSeenTick = tickCount;
+    }
+
     public boolean isLimping() {
         return damage.brokenCount() == 1;
     }

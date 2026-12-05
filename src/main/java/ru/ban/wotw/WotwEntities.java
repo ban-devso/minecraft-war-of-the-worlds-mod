@@ -7,6 +7,8 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import ru.ban.wotw.entity.FieldGunEntity;
+import ru.ban.wotw.entity.ShellEntity;
 import ru.ban.wotw.entity.SmokeCanisterEntity;
 import ru.ban.wotw.entity.TripodEntity;
 
@@ -37,6 +39,24 @@ public final class WotwEntities {
                     .clientTrackingRange(CANISTER_TRACKING_RANGE)
                     .updateInterval(CANISTER_UPDATE_INTERVAL)
                     .build(WotwMod.id("smoke_canister").toString()));
+
+    private static final int GUN_TRACKING_RANGE = 10;
+
+    public static final DeferredHolder<EntityType<?>, EntityType<FieldGunEntity>> FIELD_GUN =
+            ENTITIES.register("field_gun", () -> EntityType.Builder
+                    .<FieldGunEntity>of(FieldGunEntity::new, MobCategory.MISC)
+                    .sized(1.8f, 1.4f)
+                    .clientTrackingRange(GUN_TRACKING_RANGE)
+                    .build(WotwMod.id("field_gun").toString()));
+
+    /** Снаряд виден издалека и обновляется каждый тик: быстрый. */
+    public static final DeferredHolder<EntityType<?>, EntityType<ShellEntity>> SHELL =
+            ENTITIES.register("shell", () -> EntityType.Builder
+                    .<ShellEntity>of(ShellEntity::new, MobCategory.MISC)
+                    .sized(0.3f, 0.3f)
+                    .clientTrackingRange(GUN_TRACKING_RANGE)
+                    .updateInterval(1)
+                    .build(WotwMod.id("shell").toString()));
 
     private WotwEntities() {
     }

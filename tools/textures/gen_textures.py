@@ -57,6 +57,55 @@ def smoke_canister():
     return px
 
 
+def shell(band):
+    """Артиллерийский выстрел: латунная гильза снизу, стальной снаряд с цветным пояском."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            # Снаряд идёт по диагонали снизу-слева вверх-вправо
+            t = (x + (SIZE - 1 - y)) / (2 * (SIZE - 1))
+            d = abs(x - (SIZE - 1 - y)) / 2
+            radius = 2.6 if t < 0.82 else 2.6 * (1 - (t - 0.82) / 0.18) + 0.3
+            if d > radius or t < 0.08 or t > 0.98:
+                continue
+            shade = 1.0 - 0.35 * d / max(radius, 0.1)
+            if t < 0.45:
+                c = (196, 150, 72)
+            elif 0.5 < t < 0.56:
+                c = band
+            else:
+                c = (92, 96, 104)
+            n = 1 + 0.08 * (noise(x, y, 5) - 0.5)
+            px[y][x] = tuple(min(255, int(ch * shade * n)) for ch in c) + (255,)
+    return px
+
+
+def field_gun():
+    """Иконка полевой пушки: колесо и ствол."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    cx, cy, r = 5.5, 10.5, 4.6
+    for y in range(SIZE):
+        for x in range(SIZE):
+            d = math.hypot(x - cx, y - cy)
+            if abs(d - r) < 0.8:
+                px[y][x] = (110, 78, 46, 255)
+            elif d < 1.3:
+                px[y][x] = (60, 62, 66, 255)
+            elif d < r and (abs(x - cx) < 0.5 or abs(y - cy) < 0.5):
+                px[y][x] = (128, 92, 56, 255)
+    for i in range(12):
+        x, y = 4 + i, 9 - i * 0.55
+        for w in range(-1, 2):
+            yy = int(round(y + w * 0.6))
+            if 0 <= yy < SIZE and x < SIZE:
+                px[yy][x] = (70, 73, 80, 255) if w else (104, 108, 116, 255)
+    for i in range(7):
+        x, y = 7 + i, 11 + i * 0.5
+        if int(y) < SIZE:
+            px[int(y)][x] = (84, 90, 86, 255)
+    return px
+
+
 STEAM_SIZE = 32
 STEAM_FRAMES = 8
 
@@ -94,7 +143,10 @@ def main(assets):
     for frame in range(STEAM_FRAMES):
         with open(f"{assets}/textures/particle/steam_{frame}.png", "wb") as f:
             f.write(png(steam_frame(frame)))
-    for folder, name, fn in (("block", "black_powder", black_powder), ("item", "smoke_canister", smoke_canister)):
+    for folder, name, fn in (("block", "black_powder", black_powder), ("item", "smoke_canister", smoke_canister),
+                             ("item", "he_shell", lambda: shell((200, 50, 40))),
+                             ("item", "shrapnel_shell", lambda: shell((230, 210, 90))),
+                             ("item", "field_gun", field_gun)):
         os.makedirs(f"{assets}/textures/{folder}", exist_ok=True)
         with open(f"{assets}/textures/{folder}/{name}.png", "wb") as f:
             f.write(png(fn()))

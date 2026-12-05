@@ -348,6 +348,41 @@ def ambient(seed):
     return fade(normalize(reverb(out, 0.3, size=1.4, tail=1.0), 0.7), fade_out=0.3)
 
 
+def gun_fire(seed):
+    """Выстрел полевой пушки: резкий хлопок, низкий удар и долгий раскатистый гул."""
+    rnd = random.Random(seed)
+    length = seconds(3.0)
+    boom = [0.0] * length
+    ph = 0.0
+    for i in range(length):
+        t = i / RATE
+        ph += TAU * (32.0 + 70.0 * math.exp(-t / 0.04)) / RATE
+        boom[i] = math.sin(ph) * math.exp(-t / 0.35)
+    crack = mul(biquad(noise(length, seed), 'highpass', 900.0, 0.7), envelope(length, 0.0005, 0.012))
+    blast = mul(biquad(noise(length, seed + 1), 'lowpass', 1800.0, 0.7), envelope(length, 0.002, 0.09))
+    rumble = mul(biquad(noise(length, seed + 2), 'lowpass', lambda t: lerp(400.0, 120.0, t), 0.7),
+                 [smooth(i / seconds(0.05)) * math.exp(-i / seconds(rnd.uniform(0.8, 1.1))) for i in range(length)])
+    out = [a * 1.0 + b * 0.7 + c * 0.6 + d * 0.5 for a, b, c, d in zip(boom, normalize(crack), normalize(blast),
+                                                                     normalize(rumble))]
+    out = fade(out, fade_out=0.6)
+    return fade(normalize(reverb(out, 0.35, size=2.0, tail=1.5)), fade_out=0.4)
+
+
+def gun_load(seed):
+    """Заряжание: досылка снаряда и лязг затвора."""
+    length = seconds(0.9)
+    out = [0.0] * length
+    slide = mul(biquad(noise(length, seed), 'bandpass', 1500.0, 1.2),
+                [smooth(i / seconds(0.05)) * smooth((seconds(0.25) - i) / seconds(0.05)) for i in range(length)])
+    add(out, slide, 0, 0.25)
+    for at, base in ((0.22, 420.0), (0.55, 300.0)):
+        clank = metal(seconds(0.35), base, seed + int(at * 100), decay=0.12)
+        hit = mul(biquad(noise(seconds(0.35), seed + 9), 'bandpass', 2500.0, 1.0),
+                  envelope(seconds(0.35), 0.001, 0.02))
+        add(out, [a + b * 0.8 for a, b in zip(normalize(clank), hit)], seconds(at), 0.9)
+    return fade(normalize(out[:length], 0.8), fade_out=0.05)
+
+
 SOUNDS = {
     **{f'tripod/ulla{i}': (lambda i=i: ulla(100 + i)) for i in range(1, 4)},
     'tripod/ulla_death': lambda: ulla_death(200),
@@ -357,6 +392,8 @@ SOUNDS = {
     **{f'tripod/ambient{i}': (lambda i=i: ambient(600 + i)) for i in range(1, 3)},
     'heat_ray/charge': lambda: heat_ray_charge(700),
     'heat_ray/loop': lambda: heat_ray_loop(800),
+    **{f'field_gun/fire{i}': (lambda i=i: gun_fire(900 + i)) for i in range(1, 3)},
+    'field_gun/load': lambda: gun_load(950),
 }
 
 

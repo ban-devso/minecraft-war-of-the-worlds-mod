@@ -14,6 +14,7 @@ import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.WotwSounds;
+import ru.ban.wotw.client.FieldGunHud;
 
 /** Обе локали в одной таблице, чтобы ключи не расходились. */
 final class WotwLanguageProvider extends LanguageProvider {
@@ -37,6 +38,17 @@ final class WotwLanguageProvider extends LanguageProvider {
                 "Martian Tripod Spawn Egg", "Яйцо призыва триножника");
 
         add(WotwBlocks.BLACK_POWDER.get().getDescriptionId(), "Black Powder", "Чёрный порошок");
+        add(WotwItems.FIELD_GUN.get().getDescriptionId(), "Field Gun", "Полевая пушка");
+        add(WotwEntities.FIELD_GUN.get().getDescriptionId(), "Field Gun", "Полевая пушка");
+        add(WotwItems.HE_SHELL.get().getDescriptionId(), "High-Explosive Shell", "Фугасный снаряд");
+        add(WotwItems.SHRAPNEL_SHELL.get().getDescriptionId(), "Shrapnel Shell", "Шрапнель");
+        add(WotwEntities.SHELL.get().getDescriptionId(), "Shell", "Снаряд");
+        add(FieldGunHud.KEY_HE, "HE SHELL", "ФУГАС");
+        add(FieldGunHud.KEY_SHRAPNEL, "SHRAPNEL", "ШРАПНЕЛЬ");
+        add(FieldGunHud.KEY_EMPTY, "NO SHELLS", "НЕТ СНАРЯДОВ");
+        add(FieldGunHud.KEY_RELOADING, "LOADING", "ЗАРЯЖАЮ");
+        add(FieldGunHud.KEY_READY, "READY", "ГОТОВО");
+        add(FieldGunHud.KEY_HINT, "SPACE  FIRE    SHIFT  LEAVE", "ПРОБЕЛ  ОГОНЬ    SHIFT  СОЙТИ");
         add(WotwItems.SMOKE_CANISTER.get().getDescriptionId(), "Black Smoke Canister", "Канистра чёрного дыма");
         add(WotwEntities.SMOKE_CANISTER.get().getDescriptionId(), "Black Smoke Canister", "Канистра чёрного дыма");
         addDeath(WotwDamageTypes.HEAT_RAY, "%1$s was burned by the Heat-Ray of %2$s",
@@ -51,6 +63,8 @@ final class WotwLanguageProvider extends LanguageProvider {
         addSubtitle(WotwSounds.TRIPOD_HURT, "Tripod armour rings", "Звенит броня триножника");
         addSubtitle(WotwSounds.TRIPOD_AMBIENT, "Tripod creaks", "Скрипит триножник");
         addSubtitle(WotwSounds.HEAT_RAY_CHARGE, "Heat-Ray charges", "Заряжается тепловой луч");
+        addSubtitle(WotwSounds.FIELD_GUN_FIRE, "Field gun fires", "Выстрел пушки");
+        addSubtitle(WotwSounds.FIELD_GUN_LOAD, "Field gun loaded", "Пушка заряжена");
         addSubtitle(WotwSounds.HEAT_RAY_LOOP, "Heat-Ray hums", "Гудит тепловой луч");
 
         addConfig("title", "War of the Worlds", "Война миров");

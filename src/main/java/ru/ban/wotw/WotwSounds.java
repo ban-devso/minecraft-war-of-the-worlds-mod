@@ -34,6 +34,12 @@ public final class WotwSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> HEAT_RAY_LOOP =
             register("heat_ray.loop", HEAT_RAY_RANGE);
 
+    public static final int GUN_RANGE = 192;
+    public static final int GUN_LOAD_RANGE = 16;
+    public static final DeferredHolder<SoundEvent, SoundEvent> FIELD_GUN_FIRE = register("field_gun.fire", GUN_RANGE);
+    public static final DeferredHolder<SoundEvent, SoundEvent> FIELD_GUN_LOAD =
+            register("field_gun.load", GUN_LOAD_RANGE);
+
     private WotwSounds() {
     }
 

@@ -22,8 +22,20 @@ INSET = 1.5
 
 
 class Mesh:
-    def __init__(self):
+    """Набор квадов по частям (костям) и атлас, в тайлы которого смотрят UV."""
+
+    def __init__(self, atlas=None, tiles=None, tile=None):
         self.parts = {}
+        self.atlas = atlas or ATLAS
+        self.tiles = tiles or TILES
+        self.tile = tile or TILE
+
+    def uv(self, tile, u, v):
+        """u, v в [0, 1] внутри тайла → доли атласа (с отступом от краёв)."""
+        col, row = self.tiles[tile]
+        span = self.tile - 2 * INSET
+        return ((col * self.tile + INSET + u * span) / self.atlas,
+                (row * self.tile + INSET + v * span) / self.atlas)
 
     def quads(self, bone):
         return self.parts.setdefault(bone, [])
@@ -38,17 +50,10 @@ class Mesh:
                     n += [round(-nrm[0], 4), round(nrm[1], 4), round(nrm[2], 4)]
                     uv += [round(tu, 6), round(tv, 6)]
             out[bone] = {"v": v, "n": n, "uv": uv}
-        return {"atlas": ATLAS, "parts": out}
+        return {"atlas": self.atlas, "parts": out}
 
     def count(self):
         return sum(len(q) for q in self.parts.values())
-
-
-def tile_uv(tile, u, v):
-    """u, v в [0, 1] внутри тайла → доли атласа (с отступом от краёв)."""
-    col, row = TILES[tile]
-    span = TILE - 2 * INSET
-    return ((col * TILE + INSET + u * span) / ATLAS, (row * TILE + INSET + v * span) / ATLAS)
 
 
 # ---------- векторная мелочь ----------
@@ -124,7 +129,7 @@ def lathe(mesh, bone, tile, profile, center=(0.0, 0.0, 0.0), axis=(0.0, 1.0, 0.0
                 if u_repeat > 1 and ang == a1 and u == 0.0:
                     u = 1.0
                 v = v_range[0] + (v_range[1] - v_range[0]) * lengths[k] / total
-                ring.append((pos, nrm, tile_uv(tile, min(u, 1.0), v)))
+                ring.append((pos, nrm, mesh.uv(tile, min(u, 1.0), v)))
             quads.append(ring)
 
 
@@ -169,7 +174,7 @@ def torus(mesh, bone, tile, center, axis, major, minor, sides=24, ring_sides=8):
         radial = add(mul(e1, math.cos(a)), mul(e2, math.sin(a)))
         nrm = add(mul(radial, math.cos(b)), mul(axis, math.sin(b)))
         pos = add(add(center, mul(radial, major)), mul(nrm, minor))
-        return pos, nrm, tile_uv(tile, a / (2 * math.pi), b / (2 * math.pi))
+        return pos, nrm, mesh.uv(tile, a / (2 * math.pi), b / (2 * math.pi))
 
     for i in range(sides):
         a0, a1 = 2 * math.pi * i / sides, 2 * math.pi * (i + 1) / sides
@@ -191,7 +196,7 @@ def disc(mesh, bone, tile, center, axis, radius, dome=0.0, sides=24, rings=4):
         slope = 2 * dome * t / radius if radius else 0.0
         radial = add(mul(e1, math.cos(a)), mul(e2, math.sin(a)))
         nrm = norm(add(axis, mul(radial, slope)))
-        return pos, nrm, tile_uv(tile, 0.5 + 0.5 * t * math.cos(a), 0.5 + 0.5 * t * math.sin(a))
+        return pos, nrm, mesh.uv(tile, 0.5 + 0.5 * t * math.cos(a), 0.5 + 0.5 * t * math.sin(a))
 
     for i in range(sides):
         a0, a1 = 2 * math.pi * i / sides, 2 * math.pi * (i + 1) / sides
@@ -214,7 +219,7 @@ def box(mesh, bone, tile, center, size):
         eb = mul(b, abs(dot(b, half)))
         corners = [sub(sub(c, ea), eb), sub(add(c, ea), eb), add(add(c, ea), eb), add(sub(c, ea), eb)]
         uvs = ((0, 1), (1, 1), (1, 0), (0, 0))
-        quads.append([(p, nrm, tile_uv(tile, u, v)) for p, (u, v) in zip(corners, uvs)])
+        quads.append([(p, nrm, mesh.uv(tile, u, v)) for p, (u, v) in zip(corners, uvs)])
 
 
 # ---------- детали триножника ----------

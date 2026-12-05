@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import ru.ban.wotw.client.model.TripodMesh;
+import ru.ban.wotw.client.model.MeshAsset;
 import ru.ban.wotw.client.model.TripodModel;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodFall;
@@ -48,19 +48,19 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
         if (bone.isHidden()) {
             return;
         }
-        TripodMesh.Part part = TripodMesh.part(bone.getName());
+        MeshAsset.Part part = MeshAsset.TRIPOD.part(bone.getName());
         if (part == null) {
             super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
             return;
         }
         drawPart(poseStack, part, buffer, packedLight, packedOverlay, colour);
-        TripodMesh.Part wires = TripodMesh.part(bone.getName() + "#wires");
+        MeshAsset.Part wires = MeshAsset.TRIPOD.part(bone.getName() + "#wires");
         if (wires != null) {
             drawWires(poseStack, wires, buffer, packedLight, packedOverlay, colour);
         }
         // Стёкла глаз: днём тёмные, в темноте — горящие фонари в полную яркость
         boolean lit = night >= LampRenderer.LIT_THRESHOLD && !animatable.isDowned();
-        TripodMesh.Part glass = TripodMesh.part(bone.getName() + (lit ? "#lamp" : "#eye"));
+        MeshAsset.Part glass = MeshAsset.TRIPOD.part(bone.getName() + (lit ? "#lamp" : "#eye"));
         if (glass != null) {
             drawPart(poseStack, glass, buffer, lit ? LightTexture.FULL_BRIGHT : packedLight, packedOverlay, colour);
         }
@@ -70,7 +70,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
      * Провода под корпусом: у сбитой машины каждая вершина уходит вдоль «низа»
      * мира пропорционально тому, насколько она ниже места крепления, — провода свисают.
      */
-    private void drawWires(PoseStack poseStack, TripodMesh.Part part, VertexConsumer buffer, int light, int overlay,
+    private void drawWires(PoseStack poseStack, MeshAsset.Part part, VertexConsumer buffer, int light, int overlay,
                            int colour) {
         if (droopWeight <= 0.0f) {
             drawPart(poseStack, part, buffer, light, overlay, colour);
@@ -94,19 +94,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
         }
     }
 
-    private void drawPart(PoseStack poseStack, TripodMesh.Part part, VertexConsumer buffer, int light, int overlay,
-                          int colour) {
-        Matrix4f pose = poseStack.last().pose();
-        Matrix3f normalMatrix = poseStack.last().normal();
-        float[] p = part.positions();
-        float[] n = part.normals();
-        float[] uv = part.uvs();
-        for (int i = 0, count = part.vertexCount(); i < count; i++) {
-            pose.transformPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], position);
-            normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], normal).normalize();
-            buffer.addVertex(position.x, position.y, position.z, colour, uv[i * 2], uv[i * 2 + 1],
-                    overlay, light, normal.x, normal.y, normal.z);
-        }
+    private static void drawPart(PoseStack poseStack, MeshAsset.Part part, VertexConsumer buffer, int light,
+                                 int overlay, int colour) {
+        MeshAsset.draw(poseStack, part, buffer, light, overlay, colour);
     }
 
     @Override

@@ -15,5 +15,8 @@ final class WotwItemModelProvider extends ItemModelProvider {
     protected void registerModels() {
         spawnEggItem(WotwItems.TRIPOD_SPAWN_EGG.get());
         basicItem(WotwItems.SMOKE_CANISTER.get());
+        basicItem(WotwItems.FIELD_GUN.get());
+        basicItem(WotwItems.HE_SHELL.get());
+        basicItem(WotwItems.SHRAPNEL_SHELL.get());
     }
 }

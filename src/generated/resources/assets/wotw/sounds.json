@@ -1,4 +1,23 @@
 {
+  "field_gun.fire": {
+    "sounds": [
+      {
+        "attenuation_distance": 192,
+        "name": "wotw:field_gun/fire1"
+      },
+      {
+        "attenuation_distance": 192,
+        "name": "wotw:field_gun/fire2"
+      }
+    ],
+    "subtitle": "subtitles.wotw.field_gun.fire"
+  },
+  "field_gun.load": {
+    "sounds": [
+      "wotw:field_gun/load"
+    ],
+    "subtitle": "subtitles.wotw.field_gun.load"
+  },
   "heat_ray.charge": {
     "sounds": [
       {

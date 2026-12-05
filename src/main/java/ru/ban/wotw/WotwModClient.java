@@ -13,10 +13,12 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import ru.ban.wotw.client.FieldGunHud;
 import ru.ban.wotw.client.TripodHealthHud;
-import ru.ban.wotw.client.model.TripodMesh;
+import ru.ban.wotw.client.model.MeshAsset;
 import ru.ban.wotw.client.particle.BlackSmokeParticle;
 import ru.ban.wotw.client.particle.SteamParticle;
+import ru.ban.wotw.client.renderer.FieldGunRenderer;
 import ru.ban.wotw.client.renderer.TripodRenderer;
 import ru.ban.wotw.config.WotwClientConfig;
 
@@ -32,16 +34,19 @@ public final class WotwModClient {
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(WotwEntities.TRIPOD.get(), TripodRenderer::new);
         event.registerEntityRenderer(WotwEntities.SMOKE_CANISTER.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(WotwEntities.FIELD_GUN.get(), FieldGunRenderer::new);
+        event.registerEntityRenderer(WotwEntities.SHELL.get(), ThrownItemRenderer::new);
     }
 
     @SubscribeEvent
     static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(TripodMesh.RELOAD);
+        event.registerReloadListener(MeshAsset.RELOAD);
     }
 
     @SubscribeEvent
     static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
         TripodHealthHud.register(event);
+        FieldGunHud.register(event);
     }
 
     @SubscribeEvent

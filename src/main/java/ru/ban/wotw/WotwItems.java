@@ -2,6 +2,8 @@ package ru.ban.wotw;
 
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import ru.ban.wotw.item.FieldGunItem;
+import ru.ban.wotw.item.ShellItem;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -22,6 +24,15 @@ public final class WotwItems {
 
     /** Снаряд чёрного дыма; игроку не выдаётся, нужен для рендера летящей канистры. */
     public static final DeferredItem<Item> SMOKE_CANISTER = ITEMS.registerSimpleItem("smoke_canister");
+
+    public static final DeferredItem<FieldGunItem> FIELD_GUN = ITEMS.registerItem("field_gun", FieldGunItem::new,
+            new Item.Properties().stacksTo(1));
+
+    public static final DeferredItem<ShellItem> HE_SHELL = ITEMS.registerItem("he_shell",
+            props -> new ShellItem(ShellItem.Kind.HIGH_EXPLOSIVE, props), new Item.Properties().stacksTo(16));
+
+    public static final DeferredItem<ShellItem> SHRAPNEL_SHELL = ITEMS.registerItem("shrapnel_shell",
+            props -> new ShellItem(ShellItem.Kind.SHRAPNEL, props), new Item.Properties().stacksTo(16));
 
     private WotwItems() {
     }

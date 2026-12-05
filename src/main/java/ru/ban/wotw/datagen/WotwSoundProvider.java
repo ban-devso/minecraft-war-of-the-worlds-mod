@@ -29,6 +29,8 @@ final class WotwSoundProvider extends SoundDefinitionsProvider {
         variants(WotwSounds.TRIPOD_HURT, "tripod/hurt", 2, WotwSounds.HURT_RANGE, false);
         variants(WotwSounds.TRIPOD_AMBIENT, "tripod/ambient", 2, WotwSounds.AMBIENT_RANGE, false);
         variants(WotwSounds.HEAT_RAY_CHARGE, "heat_ray/charge", 0, WotwSounds.HEAT_RAY_RANGE, false);
+        variants(WotwSounds.FIELD_GUN_FIRE, "field_gun/fire", 2, WotwSounds.GUN_RANGE, false);
+        variants(WotwSounds.FIELD_GUN_LOAD, "field_gun/load", 0, WotwSounds.GUN_LOAD_RANGE, false);
         variants(WotwSounds.HEAT_RAY_LOOP, "heat_ray/loop", 0, WotwSounds.HEAT_RAY_RANGE, false);
     }
 

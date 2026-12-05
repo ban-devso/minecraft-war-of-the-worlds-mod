@@ -40,3 +40,4 @@ repo/
 !**/src/**/repo/
 run-ref/
 run-client/
+__pycache__/

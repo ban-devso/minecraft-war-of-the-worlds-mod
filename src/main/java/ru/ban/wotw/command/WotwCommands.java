@@ -24,6 +24,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
+import net.minecraft.world.entity.player.Player;
+import ru.ban.wotw.entity.FieldGunEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodTerrain;
 import ru.ban.wotw.weapon.BlackSmokeCloud;
@@ -64,6 +66,9 @@ public final class WotwCommands {
                                 .then(Commands.argument("victim", EntityArgument.entity())
                                         .executes(WotwCommands::grabWithTripods)))
                         .then(Commands.literal("down").executes(WotwCommands::downTripods))
+                        .then(Commands.literal("gunfire")
+                                .then(Commands.argument("target", Vec3Argument.vec3())
+                                        .executes(WotwCommands::gunFire)))
                         .then(Commands.literal("breakleg")
                                 .then(Commands.argument("leg", IntegerArgumentType.integer(0, 2))
                                         .executes(WotwCommands::breakLeg)))
@@ -94,6 +99,21 @@ public final class WotwCommands {
                             t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
         }
         return tripods.size();
+    }
+
+    private static int gunFire(CommandContext<CommandSourceStack> ctx) {
+        Vec3 target = Vec3Argument.getVec3(ctx, "target");
+        ServerLevel level = ctx.getSource().getLevel();
+        Player shooter = level.players().isEmpty() ? null : level.players().getFirst();
+        int fired = 0;
+        for (FieldGunEntity gun : level.getEntities(WotwEntities.FIELD_GUN.get(), e -> true)) {
+            if (shooter != null && gun.debugFire(shooter, target)) {
+                fired++;
+            }
+        }
+        final int count = fired;
+        report(ctx.getSource(), "guns fired: " + count);
+        return count;
     }
 
     private static int downTripods(CommandContext<CommandSourceStack> ctx) {

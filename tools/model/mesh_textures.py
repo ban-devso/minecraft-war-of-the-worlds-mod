@@ -232,16 +232,19 @@ PAINTERS = {"hull": hull, "bell": bell, "roof": roof, "iron": iron, "leg": leg, 
             "eye": eye, "lens": lens, "cage": cage, "band": band, "lamp": lamp, "wire": wire}
 
 
-def paint(pixels):
-    """Рисует все тайлы в атлас pixels[y][x] = (r, g, b, a)."""
-    for name, (col, row) in tm.TILES.items():
-        fn = PAINTERS[name]
-        x0, y0 = col * T, row * T
-        for py in range(T):
-            v = min(1.0, max(0.0, (py - tm.INSET) / (T - 2 * tm.INSET)))
+def paint(pixels, tiles=None, painters=None, tile=None):
+    """Рисует тайлы в атлас pixels[y][x] = (r, g, b, a); по умолчанию — тайлы триножника."""
+    tiles = tiles or tm.TILES
+    painters = painters or PAINTERS
+    size = tile or T
+    for name, (col, row) in tiles.items():
+        fn = painters[name]
+        x0, y0 = col * size, row * size
+        for py in range(size):
+            v = min(1.0, max(0.0, (py - tm.INSET) / (size - 2 * tm.INSET)))
             line = pixels[y0 + py]
-            for px in range(T):
-                u = min(1.0, max(0.0, (px - tm.INSET) / (T - 2 * tm.INSET)))
+            for px in range(size):
+                u = min(1.0, max(0.0, (px - tm.INSET) / (size - 2 * tm.INSET)))
                 c = fn(u, v)
                 line[x0 + px] = (max(0, min(255, int(c[0]))), max(0, min(255, int(c[1]))),
                                  max(0, min(255, int(c[2]))), 255)

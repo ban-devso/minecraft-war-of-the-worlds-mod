@@ -1,0 +1,98 @@
+package ru.ban.wotw.client.model;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import ru.ban.wotw.WotwMod;
+
+/**
+ * Гладкие сетки из tools/model: квады по частям, вершины в блоках модели,
+ * UV — доли атласа. Загружаются при первом рендере и сбрасываются при перезагрузке ресурсов.
+ */
+public final class MeshAsset {
+    public static final MeshAsset TRIPOD = new MeshAsset("mesh/tripod.json");
+    public static final MeshAsset FIELD_GUN = new MeshAsset("mesh/field_gun.json");
+    public static final ResourceManagerReloadListener RELOAD = manager -> {
+        TRIPOD.parts = null;
+        FIELD_GUN.parts = null;
+    };
+
+    private static final Vector3f POSITION = new Vector3f();
+    private static final Vector3f NORMAL = new Vector3f();
+
+    private final ResourceLocation location;
+    private Map<String, Part> parts;
+
+    /** Вершины по четыре на квад: позиции xyz, нормали xyz, UV. */
+    public record Part(float[] positions, float[] normals, float[] uvs) {
+        public int vertexCount() {
+            return positions.length / 3;
+        }
+    }
+
+    private MeshAsset(String path) {
+        this.location = ResourceLocation.fromNamespaceAndPath(WotwMod.MODID, path);
+    }
+
+    public Part part(String name) {
+        if (parts == null) {
+            parts = load();
+        }
+        return parts.get(name);
+    }
+
+    /** Рисует часть в текущей позе (только с потока рендера). */
+    public static void draw(PoseStack poseStack, Part part, VertexConsumer buffer, int light, int overlay,
+                            int colour) {
+        Matrix4f pose = poseStack.last().pose();
+        Matrix3f normalMatrix = poseStack.last().normal();
+        float[] p = part.positions();
+        float[] n = part.normals();
+        float[] uv = part.uvs();
+        for (int i = 0, count = part.vertexCount(); i < count; i++) {
+            pose.transformPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], POSITION);
+            normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], NORMAL).normalize();
+            buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, colour, uv[i * 2], uv[i * 2 + 1],
+                    overlay, light, NORMAL.x, NORMAL.y, NORMAL.z);
+        }
+    }
+
+    private Map<String, Part> load() {
+        Map<String, Part> result = new HashMap<>();
+        try (Reader reader = Minecraft.getInstance().getResourceManager().openAsReader(location)) {
+            JsonObject json = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("parts");
+            for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
+                JsonObject part = entry.getValue().getAsJsonObject();
+                result.put(entry.getKey(), new Part(floats(part.getAsJsonArray("v")),
+                        floats(part.getAsJsonArray("n")), floats(part.getAsJsonArray("uv"))));
+            }
+        } catch (IOException | RuntimeException e) {
+            WotwMod.LOGGER.error("mesh {} not loaded", location, e);
+        }
+        return result;
+    }
+
+    private static float[] floats(JsonArray array) {
+        float[] out = new float[array.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = array.get(i).getAsFloat();
+        }
+        return out;
+    }
+}
