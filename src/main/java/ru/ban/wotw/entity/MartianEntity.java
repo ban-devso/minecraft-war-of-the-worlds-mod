@@ -29,7 +29,7 @@ public class MartianEntity extends PathfinderMob {
     private static final int SICK_INTERVAL = 40;
     private static final float SICK_DAMAGE = 3.0f;
 
-    private long bornAt = -1;
+    private long bornAt = Long.MIN_VALUE;
 
     public MartianEntity(EntityType<? extends MartianEntity> type, Level level) {
         super(type, level);
@@ -58,7 +58,7 @@ public class MartianEntity extends PathfinderMob {
             return;
         }
         long now = level().getGameTime();
-        if (bornAt < 0) {
+        if (bornAt == Long.MIN_VALUE) {
             bornAt = now;
         }
         // Земные микробы: через microbeDays дней марсианин чахнет и умирает
@@ -69,7 +69,7 @@ public class MartianEntity extends PathfinderMob {
 
     /** Отладка: состарить на ticks тиков. */
     public void age(long ticks) {
-        bornAt = (bornAt < 0 ? level().getGameTime() : bornAt) - ticks;
+        bornAt = (bornAt == Long.MIN_VALUE ? level().getGameTime() : bornAt) - ticks;
     }
 
     /** Марсиане не уползают от своей ямы дальше нескольких блоков. */

@@ -95,6 +95,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final int RED_WEED_INTERVAL = 100;
     private static final int RETURN_IDLE_TICKS = 200;
     private static final long TICKS_PER_DAY = 24000L;
+    /** «Время не задано»: отрицательное время законно — отладка старит назад от начала мира. */
+    private static final long UNSET = Long.MIN_VALUE;
     /** Полдня болезни перед гибелью экипажа. */
     private static final long SICK_TICKS = 12000L;
     /** Метка тех, кем уже кормились марсиане: машины их больше не ловят. */
@@ -225,7 +227,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private UUID homeCylinder;
     private int idleWithPrisoners;
     /** Игровое время высадки: от него считаются дни до гибели экипажа от микробов. */
-    private long landedAt = -1;
+    private long landedAt = UNSET;
     private int fallTicks;
     private boolean smokeFromLeft;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
@@ -992,7 +994,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
      */
     private void tickMicrobes() {
         long now = level().getGameTime();
-        if (landedAt < 0) {
+        if (landedAt == UNSET) {
             landedAt = now;
         }
         if (owner != null || downed || isLifeless()) {
@@ -1009,12 +1011,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     /** Отладка: состарить машину на ticks тиков (микробы). */
     public void age(long ticks) {
-        landedAt = (landedAt < 0 ? level().getGameTime() : landedAt) - ticks;
+        landedAt = (landedAt == UNSET ? level().getGameTime() : landedAt) - ticks;
     }
 
     /** Болезнь экипажа 0…1: машина слабеет, ход замедляется. */
     public float sickness() {
-        if (landedAt < 0 || owner != null) {
+        if (landedAt == UNSET || owner != null) {
             return 0.0f;
         }
         long sick = level().getGameTime() - landedAt - microbeDeadline();
@@ -1398,7 +1400,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             legs.setBroken(i, damage.isBroken(i));
         }
         entityData.set(DATA_RAY_BROKEN, tag.getBoolean(TAG_RAY_BROKEN));
-        if (tag.contains("LandedAt")) {
+        if (tag.contains("LandedAt") && tag.getLong("LandedAt") != -1L) {
             landedAt = tag.getLong("LandedAt");
         }
         if (tag.getBoolean("Lifeless")) {
