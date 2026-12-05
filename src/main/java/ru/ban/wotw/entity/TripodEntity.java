@@ -45,8 +45,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
     public static final float WIDTH = 2.0f;
     public static final float HEIGHT = 4.0f;
 
-    private static final double RENDER_HEIGHT = 30.0;
-    private static final double RENDER_RADIUS = 16.0;
+    private static final double RENDER_HEIGHT = 33.0;
+    private static final double RENDER_RADIUS = 20.0;
     private static final double RENDER_DISTANCE_BLOCKS = 256.0;
     private static final float TURN_RATE = 2.5f;
     private static final double TICKS_PER_SECOND = 20.0;

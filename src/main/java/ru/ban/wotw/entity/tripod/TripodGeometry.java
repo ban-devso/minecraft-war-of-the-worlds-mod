@@ -13,21 +13,21 @@ public final class TripodGeometry {
     private static final double PX = MODEL_SCALE / 16.0;
 
     public static final int LEGS = 3;
-    public static final double HIP_RADIUS = 12 * PX;
-    public static final double HIP_HEIGHT = 112 * PX;
+    public static final double HIP_RADIUS = 14 * PX;
+    public static final double HIP_HEIGHT = 120 * PX;
     public static final double THIGH = 72 * PX;
-    public static final double SHIN = 96 * PX;
+    public static final double SHIN = 72 * PX;
     public static final double ANKLE = 4 * PX;
-    public static final double REST_FOOT_RADIUS = 42 * PX;
+    public static final double REST_FOOT_RADIUS = 60 * PX;
     /** Предельная длина ноги с запасом, чтобы колено не выпрямлялось в струну. */
     public static final double MAX_REACH = (THIGH + SHIN) * 0.96;
 
-    public static final double BODY_BOTTOM = 94 * PX;
-    public static final double BODY_TOP = 126 * PX;
-    public static final double BODY_WIDTH = 38 * PX;
-    public static final double HOOD_BOTTOM = 128 * PX;
-    public static final double HOOD_TOP = 150 * PX;
-    public static final double HOOD_WIDTH = 32 * PX;
+    public static final double BODY_BOTTOM = 93 * PX;
+    public static final double BODY_TOP = 124 * PX;
+    public static final double BODY_WIDTH = 32 * PX;
+    public static final double HOOD_BOTTOM = 124 * PX;
+    public static final double HOOD_TOP = 162 * PX;
+    public static final double HOOD_WIDTH = 52 * PX;
 
     private static final double LEG_SPACING_DEG = 120.0;
 

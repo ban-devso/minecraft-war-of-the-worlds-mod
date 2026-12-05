@@ -1,4 +1,4 @@
-"""Генератор модели триножника (geo.json, анимация, текстура).
+"""Генератор модели триножника по иллюстрациям Корреа (1906).
 
 Кинематика ног задаётся здесь и должна совпадать с TripodGeometry.java.
 Координаты — пиксели Blockbench (16 px = 1 блок модели), модель 1:3.
@@ -6,29 +6,33 @@
 """
 import json
 import math
+import random
 import struct
 import sys
 import zlib
 
-HIP_RADIUS = 12.0
-HIP_HEIGHT = 112.0
+HIP_RADIUS = 14.0
+HIP_HEIGHT = 120.0
 THIGH = 72.0
-SHIN = 96.0
+SHIN = 72.0
 ANKLE = 4.0
-REST_FOOT_RADIUS = 42.0
+REST_FOOT_RADIUS = 60.0
 LEG_YAWS = (0, 120, 240)
+LEG_THICKNESS = 3.0
 TENTACLES = 6
 TENTACLE_SEGMENTS = 8
 TENTACLE_SEG_LEN = 6.0
+WIRES = 28
 
 # Знак поворота куба вокруг X в Blockbench (проверено загрузкой в Blockbench)
 ROT_X_SIGN = -1.0
 
 TEX = 64
 SWATCHES = {
-    "hull": (196, 199, 204), "hull_dark": (128, 132, 138), "brass": (181, 137, 58),
-    "brass_dark": (128, 94, 40), "steel": (92, 96, 104), "joint": (58, 60, 64),
-    "lens": (70, 210, 100), "tentacle": (96, 88, 80), "cage": (66, 66, 70), "slit": (18, 18, 20),
+    "hull": (196, 199, 204), "hull_dark": (112, 116, 122), "brass": (176, 132, 56),
+    "brass_dark": (120, 88, 38), "steel": (74, 78, 86), "joint": (48, 50, 54),
+    "lens": (70, 210, 100), "tentacle": (82, 76, 70), "cage": (66, 66, 70), "slit": (16, 16, 18),
+    "eye": (236, 232, 218), "wire": (40, 38, 36),
 }
 SW_POS = {name: ((i % 8) * 8, (i // 8) * 8) for i, name in enumerate(SWATCHES)}
 
@@ -52,10 +56,22 @@ def centered(center, size, sw, **kw):
     return cube([center[i] - size[i] / 2 for i in range(3)], size, sw, **kw)
 
 
-def octagon(cy, h, w, sw):
-    """Восьмигранная призма из двух кубов, второй повёрнут на 45°."""
-    return [centered([0, cy, 0], [w, h, w], sw),
-            centered([0, cy, 0], [w, h, w], sw, rotation=[0, 45, 0], pivot=[0, cy, 0])]
+OCTAGON_FACE = math.tan(math.radians(22.5))
+
+
+def octagon(y0, y1, w, sw):
+    """Правильная восьмигранная призма шириной w между гранями.
+
+    Собрана из четырёх полос «грань — противоположная грань»: две по осям
+    и две под 45°. Два квадрата дали бы восьмиконечную звезду.
+    """
+    cy, h = (y0 + y1) / 2, y1 - y0
+    narrow = w * OCTAGON_FACE
+    center = [0, cy, 0]
+    return [centered(center, [w, h, narrow], sw),
+            centered(center, [narrow, h, w], sw),
+            centered(center, [w, h, narrow], sw, rotation=[0, 45, 0], pivot=center),
+            centered(center, [narrow, h, w], sw, rotation=[0, 45, 0], pivot=center)]
 
 
 def bone(name, pivot, parent=None, cubes=(), rotation=None):
@@ -73,15 +89,20 @@ def rod_along(start, end, thickness, sw):
     """Брус от start до end в плоскости YZ (x = 0), повёрнутый вокруг X."""
     dy, dz = end[1] - start[1], end[2] - start[2]
     length = math.hypot(dy, dz)
-    # Исходный брус направлен вдоль -Z; поворот Rx переводит (0,-1) в (sin, -cos)
     angle = math.degrees(math.atan2(dy / length, -dz / length)) * ROT_X_SIGN
     origin = [start[0] - thickness / 2, start[1] - thickness / 2, start[2] - length]
     return cube(origin, [thickness, thickness, length], sw,
                 rotation=[angle, 0, 0], pivot=start)
 
 
+def ring(center, outer, height, sw):
+    """Кольцо-бандаж сустава: два креста, читается как муфта на тонкой ноге."""
+    return [centered(center, [outer, height, outer], sw),
+            centered(center, [outer, height, outer], sw, rotation=[0, 45, 0], pivot=center)]
+
+
 def solve_knee():
-    """Колено в покое: двузвенная IK в плоскости ноги, изгиб вверх-наружу."""
+    """Колено в покое: двузвенная IK в плоскости ноги, изгиб наружу и вверх."""
     hr, hy = HIP_RADIUS, HIP_HEIGHT
     fr, fy = REST_FOOT_RADIUS, ANKLE
     dr, dy = fr - hr, fy - hy
@@ -90,7 +111,7 @@ def solve_knee():
     h = math.sqrt(THIGH ** 2 - a ** 2)
     ur, uy = dr / d, dy / d
     nr, ny = -uy, ur
-    if ny < 0:
+    if nr < 0:
         nr, ny = -nr, -ny
     return hr + a * ur + h * nr, hy + a * uy + h * ny
 
@@ -103,72 +124,108 @@ def leg_bones(i, yaw):
     ankle = [0, ANKLE, -REST_FOOT_RADIUS]
     return [
         bone(p, [0, HIP_HEIGHT, 0], "body", rotation=[0, yaw, 0]),
-        bone(f"{p}_hip", hip, p, [centered(hip, [7, 7, 7], "joint"),
-                                  rod_along(hip, knee, 5, "steel")]),
-        bone(f"vent_{i}_hip", [0, hip[1] + 4, hip[2]], f"{p}_hip"),
-        bone(f"{p}_knee", knee, f"{p}_hip", [centered(knee, [8, 8, 8], "joint"),
-                                             centered([0, knee[1] + 5, knee[2]], [5, 3, 5], "brass_dark")]),
-        bone(f"vent_{i}_knee", [0, knee[1] + 6, knee[2]], f"{p}_knee"),
-        bone(f"{p}_shin", knee, f"{p}_knee", [rod_along(knee, ankle, 4, "steel")]),
-        bone(f"{p}_foot", ankle, f"{p}_shin", [centered([0, ANKLE / 2, ankle[2]], [10, ANKLE, 10], "hull_dark"),
-                                               centered([0, ANKLE + 1.5, ankle[2]], [6, 3, 6], "joint")]),
+        bone(f"{p}_hip", hip, p, [centered(hip, [5, 5, 5], "joint"),
+                                  rod_along(hip, knee, LEG_THICKNESS, "steel")]),
+        bone(f"vent_{i}_hip", [0, hip[1] + 3, hip[2]], f"{p}_hip"),
+        bone(f"{p}_knee", knee, f"{p}_hip", ring(knee, 5, 4, "joint")
+             + ring([0, knee[1] - 3.5, knee[2]], 4, 1.5, "brass_dark")),
+        bone(f"vent_{i}_knee", [0, knee[1] + 3, knee[2]], f"{p}_knee"),
+        bone(f"{p}_shin", knee, f"{p}_knee", [rod_along(knee, ankle, LEG_THICKNESS, "steel")]),
+        bone(f"{p}_foot", ankle, f"{p}_shin", ring([0, ANKLE + 2, ankle[2]], 4, 2, "joint")
+             + [centered([0, 2.5, ankle[2]], [6, 5, 6], "hull_dark"),
+                centered([0, 2.5, ankle[2]], [7, 3, 7], "hull_dark")]),
     ]
 
 
 def tentacle_bones(i):
-    angle = math.radians(30 + 360 / TENTACLES * i)
-    x, z = 10 * math.sin(angle), -10 * math.cos(angle)
-    top = 96.0
+    """Толстые сегментные щупальца у воротника, как «змеи» на иллюстрациях."""
+    angle = math.radians(60 * i + 30)
+    x, z = 13 * math.sin(angle), -13 * math.cos(angle)
+    top = 116.0
     bones = [bone(f"tentacle_{i}", [x, top, z], "body")]
     parent = f"tentacle_{i}"
     for s in range(TENTACLE_SEGMENTS):
         y = top - s * TENTACLE_SEG_LEN
-        w = 2.4 - s * 0.15
+        w = 2.8 - s * 0.18
         name = f"tentacle_{i}_seg_{s}"
         bones.append(bone(name, [x, y, z], parent,
-                          [cube([x - w / 2, y - TENTACLE_SEG_LEN, z - w / 2], [w, TENTACLE_SEG_LEN, w], "tentacle")]))
+                          [cube([x - w / 2, y - TENTACLE_SEG_LEN - 0.3, z - w / 2],
+                                [w, TENTACLE_SEG_LEN + 0.3, w], "tentacle")]))
         parent = name
     return bones
 
 
+def wire_cubes():
+    """Пучок тонких свисающих щупалец-проводов под корпусом."""
+    rng = random.Random(1906)
+    cubes = []
+    for _ in range(WIRES):
+        angle = rng.uniform(0, 2 * math.pi)
+        radius = rng.uniform(4, 12)
+        x, z = radius * math.sin(angle), -radius * math.cos(angle)
+        top = rng.uniform(100, 112)
+        length = rng.uniform(26, 60)
+        tilt = [rng.uniform(-14, 14), 0, rng.uniform(-14, 14)]
+        cubes.append(cube([x - 0.3, top - length, z - 0.3], [0.6, length, 0.6], "wire",
+                          rotation=tilt, pivot=[x, top, z]))
+    return cubes
+
+
 def build_geo():
-    body_cubes = (octagon(116, 16, 36, "hull") + octagon(106, 4, 30, "hull_dark")
-                  + octagon(101, 6, 22, "hull") + octagon(96, 4, 12, "hull_dark")
-                  + octagon(125, 2, 38, "hull_dark"))
-    hood_cubes = (octagon(131, 6, 32, "brass") + octagon(138, 8, 26, "brass")
-                  + octagon(145, 6, 16, "brass_dark") + [centered([0, 149, 0], [6, 2, 6], "brass")]
-                  + [centered([0, 136, -14.5], [16, 3, 2], "slit")])
+    # Корпус: воротник, к которому крепятся ноги, и ребристый конус книзу
+    body_cubes = (octagon(118, 122, 32, "hull_dark")
+                  + octagon(114, 118, 26, "hull") + octagon(111, 114, 22, "hull_dark")
+                  + octagon(107, 111, 20, "hull") + octagon(105, 107, 16, "hull_dark")
+                  + octagon(101, 105, 14, "hull") + octagon(99, 101, 10, "hull_dark")
+                  + octagon(96, 99, 8, "hull") + octagon(93, 96, 4, "hull_dark")
+                  + wire_cubes())
+    # Колпак: барабан-голова с иллюминатором и широкая «пагода» сверху
+    hood_cubes = (octagon(122, 125, 30, "hull_dark") + octagon(125, 138, 28, "hull")
+                  + [centered([0, 131, -14.4], [11, 11, 1], "eye"),
+                     centered([2, 130.5, -15.1], [4, 4, 0.6], "slit")]
+                  + octagon(138, 140, 52, "brass") + octagon(140, 142, 40, "brass")
+                  + octagon(142, 144, 30, "brass_dark") + octagon(144, 146.5, 22, "brass")
+                  + octagon(146.5, 149.5, 15, "brass") + octagon(149.5, 153, 10, "brass_dark")
+                  + octagon(153, 157, 6, "brass") + octagon(157, 161, 3, "brass")
+                  + [centered([0, 162.5, 0], [4, 4, 4], "joint"),
+                     centered([0, 167, 0], [0.8, 6, 0.8], "wire"),
+                     centered([0, 170.5, 0], [1.6, 1.6, 1.6], "joint")])
     bones = [
         bone("root", [0, 0, 0]),
         bone("body", [0, HIP_HEIGHT, 0], "root", body_cubes),
-        bone("hood", [0, 128, 0], "body", hood_cubes),
-        bone("pilot_seat", [0, 134, 0], "hood"),
-        bone("heatray_shoulder", [-10, 140, -10], "hood",
-             [centered([-10, 141, -10], [4, 4, 4], "joint"), centered([-10, 146, -10], [3, 10, 3], "steel")]),
-        bone("heatray_elbow", [-10, 151, -10], "heatray_shoulder",
-             [centered([-10, 151, -10], [4, 4, 4], "joint"), centered([-10, 151, -18], [3, 3, 14], "steel")]),
-        bone("heatray_camera", [-10, 151, -25], "heatray_elbow",
-             [centered([-10, 151, -29], [8, 8, 10], "hull_dark"), centered([-10, 151, -34.5], [5, 5, 1], "lens")]),
-        bone("muzzle", [-10, 151, -35], "heatray_camera"),
-        bone("smoke_tube_l", [18, 112, -6], "body", [centered([18, 112, -12], [4, 4, 14], "steel")]),
-        bone("smoke_muzzle_l", [18, 112, -19], "smoke_tube_l"),
-        bone("smoke_tube_r", [-18, 112, -6], "body", [centered([-18, 112, -12], [4, 4, 14], "steel")]),
-        bone("smoke_muzzle_r", [-18, 112, -19], "smoke_tube_r"),
-        bone("cage", [0, 100, 18], "body",
-             [centered([0, 99, 18], [2, 6, 2], "cage"), centered([0, 95, 22], [16, 1.5, 16], "cage"),
-              centered([0, 81, 22], [16, 1.5, 16], "cage")]
-             + [centered([cx, 88, 22 + cz], [1.5, 13, 1.5], "cage")
-                for cx in (-7.25, 7.25) for cz in (-7.25, 7.25)]),
+        bone("hood", [0, 124, 0], "body", hood_cubes),
+        bone("pilot_seat", [0, 130, 0], "hood"),
+        bone("heatray_shoulder", [-14, 132, -6], "hood",
+             [centered([-14, 132, -6], [4, 4, 4], "joint"),
+              centered([-19, 132, -6], [10, 2.5, 2.5], "steel")]),
+        bone("heatray_elbow", [-24, 132, -6], "heatray_shoulder",
+             [centered([-24, 132, -6], [4, 4, 4], "joint"),
+              centered([-24, 132, -12], [2.5, 2.5, 12], "steel")]),
+        bone("heatray_camera", [-24, 132, -18], "heatray_elbow",
+             [centered([-24, 133, -21], [7, 8, 8], "hull_dark"),
+              centered([-24, 137.5, -21], [3, 2, 3], "joint"),
+              centered([-24, 132.5, -26.5], [5, 5, 3], "steel"),
+              centered([-24, 132.5, -28.3], [3.6, 3.6, 0.6], "lens")]),
+        bone("muzzle", [-24, 132.5, -28.6], "heatray_camera"),
+        bone("smoke_tube_l", [15, 119, -6], "body", [centered([15, 119, -11], [3, 3, 10], "steel")]),
+        bone("smoke_muzzle_l", [15, 119, -16], "smoke_tube_l"),
+        bone("smoke_tube_r", [-15, 119, -6], "body", [centered([-15, 119, -11], [3, 3, 10], "steel")]),
+        bone("smoke_muzzle_r", [-15, 119, -16], "smoke_tube_r"),
+        bone("cage", [0, 112, 12], "body",
+             [centered([0, 108, 14], [1.5, 8, 1.5], "cage"), centered([0, 103.5, 18], [12, 1.2, 12], "cage"),
+              centered([0, 92, 18], [12, 1.2, 12], "cage")]
+             + [centered([cx, 97.75, 18 + cz], [1.2, 10.3, 1.2], "cage")
+                for cx in (-5.4, 5.4) for cz in (-5.4, 5.4)]),
     ]
-    for s, (sx, sz) in enumerate(((-3.5, 18.5), (3.5, 18.5), (-3.5, 25.5), (3.5, 25.5))):
-        bones.append(bone(f"seat_{s}", [sx, 82, sz], "cage"))
+    for s, (sx, sz) in enumerate(((-2.5, 15.5), (2.5, 15.5), (-2.5, 20.5), (2.5, 20.5))):
+        bones.append(bone(f"seat_{s}", [sx, 93, sz], "cage"))
     for i in range(TENTACLES):
         bones += tentacle_bones(i)
     for i, yaw in enumerate(LEG_YAWS):
         bones += leg_bones(i, yaw)
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.tripod", "texture_width": TEX, "texture_height": TEX,
-                        "visible_bounds_width": 24, "visible_bounds_height": 12,
+                        "visible_bounds_width": 32, "visible_bounds_height": 12,
                         "visible_bounds_offset": [0, 5, 0]},
         "bones": bones}]}
 
@@ -178,7 +235,7 @@ def build_animation():
     for i in range(TENTACLES):
         for s in range(TENTACLE_SEGMENTS):
             phase = i * 60 + s * 25
-            amp = 2 + s * 0.6
+            amp = 3 + s * 0.8
             tentacle[f"tentacle_{i}_seg_{s}"] = {"rotation": [
                 f"math.sin(query.anim_time * 70 + {phase}) * {amp:.1f}", 0,
                 f"math.cos(query.anim_time * 55 + {phase}) * {amp:.1f}"]}
