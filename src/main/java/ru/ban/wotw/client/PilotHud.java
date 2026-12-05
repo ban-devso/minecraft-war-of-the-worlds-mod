@@ -56,6 +56,12 @@ public final class PilotHud {
     private static final int RADAR_RANGE = 64;
     private static final int RADAR_RADIUS = 26;
     private static final double SECTOR = 120.0;
+    private static final int SCREEN_BEZEL = 4;
+    private static final int SCREEN_CHAMFER = 10;
+    private static final int SCANLINE_STEP = 3;
+    private static final int BEZEL = 0xF0080A09;
+    private static final int FRAME = 0x9070B080;
+    private static final int SCANLINE = 0x12000000;
 
     private PilotHud() {
     }
@@ -75,7 +81,11 @@ public final class PilotHud {
         int h = g.guiHeight();
         float time = PilotClient.linkedTicks() + delta.getGameTimeDeltaPartialTick(true);
 
-        vignette(g, w, h);
+        if (mc.options.getCameraType().isFirstPerson()) {
+            screen(g, w, h, time);
+        } else {
+            vignette(g, w, h);
+        }
         heading(g, font, mc.player.getYRot(), tripod.yBodyRot, w / 2, 6);
         reticle(g, font, tripod, mc.player, w / 2, h / 2, time);
         hull(g, font, tripod, 8, h - 46);
@@ -101,6 +111,37 @@ public final class PilotHud {
         g.fill(0, h - cover, w, h, 0xFF000000);
         g.fillGradient(0, cover, w, cover + 12, 0xC0000000, 0x00000000);
         g.fillGradient(0, h - cover - 12, w, h - cover, 0x00000000, 0xC0000000);
+    }
+
+    /**
+     * Экран кабины: вид из машины — изображение на мониторе, как в кабине робота.
+     * Тёмный скошенный бортик по краю, уголки рамки, тонкая кайма и строки развёртки.
+     */
+    private static void screen(GuiGraphics g, int w, int h, float time) {
+        int bezel = SCREEN_BEZEL;
+        g.fill(0, 0, w, bezel, BEZEL);
+        g.fill(0, h - bezel, w, h, BEZEL);
+        g.fill(0, bezel, bezel, h - bezel, BEZEL);
+        g.fill(w - bezel, bezel, w, h - bezel, BEZEL);
+        // Скосы углов бортика
+        for (int i = 0; i < SCREEN_CHAMFER; i++) {
+            g.fill(bezel, bezel + i, bezel + SCREEN_CHAMFER - i, bezel + i + 1, BEZEL);
+            g.fill(w - bezel - SCREEN_CHAMFER + i, bezel + i, w - bezel, bezel + i + 1, BEZEL);
+            g.fill(bezel, h - bezel - i - 1, bezel + SCREEN_CHAMFER - i, h - bezel - i, BEZEL);
+            g.fill(w - bezel - SCREEN_CHAMFER + i, h - bezel - i - 1, w - bezel, h - bezel - i, BEZEL);
+        }
+        // Кайма экрана
+        g.fill(bezel + SCREEN_CHAMFER, bezel, w - bezel - SCREEN_CHAMFER, bezel + 1, FRAME);
+        g.fill(bezel + SCREEN_CHAMFER, h - bezel - 1, w - bezel - SCREEN_CHAMFER, h - bezel, FRAME);
+        g.fill(bezel, bezel + SCREEN_CHAMFER, bezel + 1, h - bezel - SCREEN_CHAMFER, FRAME);
+        g.fill(w - bezel - 1, bezel + SCREEN_CHAMFER, w - bezel, h - bezel - SCREEN_CHAMFER, FRAME);
+        // Строки развёртки, медленно ползущие вниз
+        int offset = (int) (time * 0.5f) % SCANLINE_STEP;
+        for (int y = bezel + offset; y < h - bezel; y += SCANLINE_STEP) {
+            g.fill(bezel, y, w - bezel, y + 1, SCANLINE);
+        }
+        g.fillGradient(bezel, bezel, w - bezel, bezel + 24, 0x50061008, 0x00061008);
+        g.fillGradient(bezel, h - bezel - 30, w - bezel, h - bezel, 0x00061008, 0x60061008);
     }
 
     private static void vignette(GuiGraphics g, int w, int h) {

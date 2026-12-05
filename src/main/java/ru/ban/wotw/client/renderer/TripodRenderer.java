@@ -36,7 +36,6 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     /** Низ мира в пространстве модели и доля падения: по ним свисают провода. */
     private final Vector3f droop = new Vector3f();
     private float droopWeight;
-    private boolean hideFromInside;
 
     public TripodRenderer(EntityRendererProvider.Context context) {
         super(context, new TripodModel());
@@ -49,9 +48,6 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight,
                                   int packedOverlay, int colour) {
         if (bone.isHidden()) {
-            return;
-        }
-        if (hideFromInside && bone.getName().equals("hood")) {
             return;
         }
         MeshAsset.Part part = MeshAsset.TRIPOD.part(bone.getName());
@@ -109,8 +105,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     public void render(TripodEntity tripod, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
         night = LampRenderer.nightFactor(tripod, partialTick);
-        // Пилот в виде из колпака не должен видеть колпак изнутри
-        hideFromInside = PilotClient.piloted() == tripod && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        // Пилот в виде из колпака смотрит на «экран»: своя машина не рисуется, ничто не заслоняет обзор
+        boolean cockpit = PilotClient.piloted() == tripod
+                && Minecraft.getInstance().options.getCameraType().isFirstPerson();
         boolean falling = tripod.isDowned();
         droopWeight = 0.0f;
         if (falling) {
@@ -131,7 +128,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
                     (float) TripodFall.angle(tripod.fallProgress(partialTick)), (float) axis.x, 0.0f, (float) axis.z));
             poseStack.translate(0.0f, -pivot, 0.0f);
         }
-        super.render(tripod, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        if (!cockpit) {
+            super.render(tripod, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        }
         if (falling) {
             poseStack.popPose();
             return;
@@ -139,7 +138,8 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
         Vec3 camera = entityRenderDispatcher.camera.getPosition();
         LampRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 night);
-        Vec3 muzzle = ((TripodModel) getGeoModel()).renderedMuzzle();
+        // Без отрисовки модели кость дула не обновлялась — берём дуло по геометрии
+        Vec3 muzzle = cockpit ? null : ((TripodModel) getGeoModel()).renderedMuzzle();
         HeatRayRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 muzzle);
     }

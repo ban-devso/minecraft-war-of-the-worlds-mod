@@ -36,6 +36,8 @@ public final class TripodGeometry {
     public static final double EYE_HEIGHT = 131 * PX;
 
     private static final double LEG_SPACING_DEG = 120.0;
+    /** Нога 0 смотрит назад, ноги 1 и 2 — вперёд под ±60° (как LEG_YAWS в gen_tripod.py). */
+    public static final double LEG_OFFSET_DEG = 180.0;
 
     /** Дуло теплового луча в покое, пиксели пространства модели GeckoLib (X уже инвертирован). */
     public static final Vec3 MUZZLE_PX = new Vec3(40.19, 135.9, -25.46);
@@ -109,9 +111,9 @@ public final class TripodGeometry {
         return new Vec3(x * cos - z * sin, y, x * sin + z * cos);
     }
 
-    /** Горизонтальное направление ноги в мире; нога 0 смотрит вперёд. */
+    /** Горизонтальное направление ноги в мире; нога 0 смотрит назад, 1 и 2 — вперёд-вбок. */
     public static Vec3 legDirection(int leg, float bodyYaw) {
-        double angle = Math.toRadians(LEG_SPACING_DEG * leg);
+        double angle = Math.toRadians(LEG_OFFSET_DEG + LEG_SPACING_DEG * leg);
         return modelToWorld(Math.sin(angle), 0.0, -Math.cos(angle), bodyYaw);
     }
 

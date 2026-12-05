@@ -18,7 +18,8 @@ THIGH = 72.0
 SHIN = 72.0
 ANKLE = 4.0
 REST_FOOT_RADIUS = 60.0
-LEG_YAWS = (0, 120, 240)
+# Две ноги спереди (±60° от курса), одна сзади: впереди под машиной ничего не заслоняет
+LEG_YAWS = (180, 300, 60)
 LEG_THICKNESS = 3.0
 TENTACLES = 6
 TENTACLE_SEGMENTS = 8

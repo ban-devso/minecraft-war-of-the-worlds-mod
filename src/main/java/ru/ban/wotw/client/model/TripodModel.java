@@ -287,7 +287,7 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
             setRotation(body, new Vector3f());
             return;
         }
-        double angle = LEG_SPACING_RAD * leg;
+        double angle = Math.toRadians(TripodGeometry.LEG_OFFSET_DEG) + LEG_SPACING_RAD * leg;
         float dx = (float) Math.sin(angle);
         float dz = (float) -Math.cos(angle);
         float amount = Mth.sin(tripod.stepProgress() * Mth.PI) * SWAY_RAD;
