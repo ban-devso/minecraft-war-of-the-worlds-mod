@@ -1,0 +1,25 @@
+package ru.ban.wotw.datagen;
+
+import net.minecraft.data.DataGenerator;
+import net.minecraft.data.PackOutput;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.data.event.GatherDataEvent;
+import ru.ban.wotw.WotwMod;
+
+@EventBusSubscriber(modid = WotwMod.MODID)
+public final class WotwDataGenerators {
+    private WotwDataGenerators() {
+    }
+
+    @SubscribeEvent
+    static void onGatherData(GatherDataEvent event) {
+        DataGenerator generator = event.getGenerator();
+        PackOutput output = generator.getPackOutput();
+        boolean client = event.includeClient();
+
+        generator.addProvider(client, new WotwLanguageProvider(output, WotwLanguageProvider.EN_US));
+        generator.addProvider(client, new WotwLanguageProvider(output, WotwLanguageProvider.RU_RU));
+        generator.addProvider(client, new WotwItemModelProvider(output, event.getExistingFileHelper()));
+    }
+}
