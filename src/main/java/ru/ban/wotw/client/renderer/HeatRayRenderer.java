@@ -26,7 +26,7 @@ import ru.ban.wotw.weapon.HeatRay;
  * visibleBeam делает его ярким.
  */
 final class HeatRayRenderer {
-    private static final RenderType BEAM = RenderType.create("wotw_heat_ray",
+    static final RenderType ADDITIVE = RenderType.create("wotw_heat_ray",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, true,
             RenderType.CompositeState.builder()
                     .setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
@@ -73,7 +73,7 @@ final class HeatRayRenderer {
         float age = TripodClientEffects.beamStateAge(tripod, partialTick);
         float time = tripod.tickCount + partialTick;
         float strength = WotwClientConfig.VISIBLE_BEAM.get() ? VISIBLE_ALPHA : GHOST_ALPHA;
-        VertexConsumer buffer = buffers.getBuffer(BEAM);
+        VertexConsumer buffer = buffers.getBuffer(ADDITIVE);
         Matrix4f pose = poseStack.last().pose();
         Vec3 eye = camera.subtract(origin);
         Vec3 muzzle = renderedMuzzle != null ? renderedMuzzle : tripod.muzzle(partialTick).subtract(origin);
@@ -137,7 +137,7 @@ final class HeatRayRenderer {
     }
 
     /** Круглое свечение к камере: яркий центр, прозрачный край. */
-    private static void disc(VertexConsumer buffer, Matrix4f pose, Vec3 centre, Vec3 eye, float radius,
+    static void disc(VertexConsumer buffer, Matrix4f pose, Vec3 centre, Vec3 eye, float radius,
                              float[] rgb, float alpha) {
         if (radius <= 0.0f || alpha <= 0.0f) {
             return;
@@ -156,7 +156,7 @@ final class HeatRayRenderer {
     }
 
     /** a, b — внешний край с прозрачностью edge; c, d — внутренний с прозрачностью inner. */
-    private static void quad(VertexConsumer buffer, Matrix4f pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
+    static void quad(VertexConsumer buffer, Matrix4f pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                              float[] rgb, float edge, float inner) {
         vertex(buffer, pose, a, rgb, edge);
         vertex(buffer, pose, b, rgb, edge);

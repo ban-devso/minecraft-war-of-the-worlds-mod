@@ -22,4 +22,6 @@ at "wotw debug fire ~4 ~ ~24 200"; sleep 0.25; shot charge
 sleep 1; shot beam1; sleep 1.5; shot beam2
 at "tp Dev ~-10 ~30 ~10 facing ~ ~25 ~"; sleep 1; shot beam_close1; sleep 0.7; shot beam_close2
 r "time set night"; sleep 1.5; shot beam_night
+r "damage @e[type=wotw:tripod,limit=1] 150"; sleep 6; at "tp Dev ~-30 ~12 ~30 facing ~ ~14 ~"; sleep 2; shot lamps_night
+at "tp Dev ~ ~10 ~36 facing ~ ~20 ~"; sleep 1; "$ROOT/tools/server/shot.sh" "${P}_hud" 20 gui
 r "time set day"

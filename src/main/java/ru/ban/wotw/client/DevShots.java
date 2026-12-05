@@ -15,8 +15,8 @@ import ru.ban.wotw.WotwMod;
 
 /**
  * Кадры для проверки облика без человека у экрана (только с -Dwotw.devshots=true).
- * Скрипт кладёт в каталог игры файл devshot.txt с именем кадра; клиент прячет
- * интерфейс, снимает кадр в screenshots/<имя>.png и удаляет запрос.
+ * Скрипт кладёт в каталог игры файл devshot.txt с именем кадра (и словом gui,
+ * если интерфейс нужен в кадре); клиент прячет интерфейс, снимает кадр в screenshots/<имя>.png и удаляет запрос.
  */
 @EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
 public final class DevShots {
@@ -43,12 +43,13 @@ public final class DevShots {
             return;
         }
         try {
-            String name = Files.readString(request).strip();
+            String[] words = Files.readString(request).strip().split("\\s+");
             Files.delete(request);
-            pending = name.isEmpty() ? "devshot" : name;
+            pending = words[0].isEmpty() ? "devshot" : words[0];
             frames = 0;
             hadGui = mc.options.hideGui;
-            mc.options.hideGui = true;
+            // «имя gui» — кадр с интерфейсом (проверка HUD)
+            mc.options.hideGui = !(words.length > 1 && words[1].equals("gui"));
         } catch (IOException e) {
             WotwMod.LOGGER.warn("devshot request failed", e);
         }

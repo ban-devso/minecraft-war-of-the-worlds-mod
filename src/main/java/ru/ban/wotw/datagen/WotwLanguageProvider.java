@@ -14,6 +14,7 @@ import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.WotwSounds;
+import ru.ban.wotw.client.TripodHealthHud;
 
 /** Обе локали в одной таблице, чтобы ключи не расходились. */
 final class WotwLanguageProvider extends LanguageProvider {
@@ -52,6 +53,9 @@ final class WotwLanguageProvider extends LanguageProvider {
         addSubtitle(WotwSounds.TRIPOD_AMBIENT, "Tripod creaks", "Скрипит триножник");
         addSubtitle(WotwSounds.HEAT_RAY_CHARGE, "Heat-Ray charges", "Заряжается тепловой луч");
         addSubtitle(WotwSounds.HEAT_RAY_LOOP, "Heat-Ray hums", "Гудит тепловой луч");
+
+        add(TripodHealthHud.KEY_HULL, "Hull", "Корпус");
+        add(TripodHealthHud.KEY_LEG, "Leg %s", "Нога %s");
 
         addConfig("title", "War of the Worlds", "Война миров");
         addConfig("world", "World", "Мир");

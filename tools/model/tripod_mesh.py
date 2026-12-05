@@ -16,7 +16,7 @@ TILE = 256
 TILES = {
     "hull": (1, 0), "bell": (2, 0), "roof": (3, 0),
     "iron": (0, 1), "leg": (1, 1), "tentacle": (2, 1), "eye": (3, 1),
-    "lens": (0, 2), "cage": (1, 2), "band": (2, 2), "wire": (3, 2),
+    "lens": (0, 2), "cage": (1, 2), "band": (2, 2), "wire": (3, 2), "lamp": (0, 3),
 }
 INSET = 1.5
 
@@ -250,7 +250,9 @@ def hood(mesh):
         out = (math.sin(rad), 0.0, -math.cos(rad))
         centre = (out[0] * (DRUM_R + 0.3), EYE_Y, out[2] * (DRUM_R + 0.3))
         torus(mesh, b, "iron", centre, out, 5.2, 0.75, sides=32)
-        disc(mesh, b, "eye", add(centre, mul(out, 0.1)), out, 4.7, dome=0.9)
+        # Стекло глаза — отдельные части: днём тёмное, ночью горящий фонарь
+        disc(mesh, b + "#eye", "eye", add(centre, mul(out, 0.1)), out, 4.7, dome=0.9)
+        disc(mesh, b + "#lamp", "lamp", add(centre, mul(out, 0.1)), out, 4.7, dome=0.9)
         # Заклёпки по ободу
         e1, e2 = basis(out)
         for k in range(10):

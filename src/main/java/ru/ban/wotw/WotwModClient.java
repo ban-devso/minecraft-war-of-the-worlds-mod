@@ -9,9 +9,11 @@ import net.neoforged.fml.config.ModConfig;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import ru.ban.wotw.client.TripodHealthHud;
 import ru.ban.wotw.client.model.TripodMesh;
 import ru.ban.wotw.client.particle.BlackSmokeParticle;
 import ru.ban.wotw.client.particle.SteamParticle;
@@ -35,6 +37,11 @@ public final class WotwModClient {
     @SubscribeEvent
     static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(TripodMesh.RELOAD);
+    }
+
+    @SubscribeEvent
+    static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        TripodHealthHud.register(event);
     }
 
     @SubscribeEvent

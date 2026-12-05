@@ -14,6 +14,7 @@ import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.client.TripodClientEffects;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
+import ru.ban.wotw.weapon.HeatRay;
 import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.state.BoneSnapshot;
@@ -34,6 +35,8 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
     private static final float BRACE_TICKS = 6.0f;
     private static final float BRACE_RELEASE_TICKS = 12.0f;
     private static final List<String> HEAT_RAY_ARM = heatRayArm();
+    /** Цепочка костей от корня до запястья, на котором держится генератор. */
+    private static final List<String> AIM_CHAIN = aimChain();
 
     private final Vector3f hipRot = new Vector3f();
     private final Vector3f kneeRot = new Vector3f();
@@ -122,6 +125,43 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
                 arm.setRotZ(Mth.lerp(eased, arm.getRotZ(), rest.getRotZ()));
             }
         }
+        aimHeatRay(tripod, partialTick, eased);
+    }
+
+    /**
+     * Поворачивает генератор вокруг его оси так, чтобы линза легла на линию
+     * ось — прицел (как считает сервер), по наклону и по курсу.
+     */
+    private void aimHeatRay(TripodEntity tripod, float partialTick, float weight) {
+        GeoBone camera = bone("heatray_camera");
+        GeoBone muzzle = bone("muzzle");
+        if (camera == null || muzzle == null || tripod.beamState() == HeatRay.State.IDLE) {
+            return;
+        }
+        Matrix4f parent = new Matrix4f();
+        for (String name : AIM_CHAIN) {
+            GeoBone link = bone(name);
+            if (link == null) {
+                return;
+            }
+            parent.mul(local(link));
+        }
+        Vec3 base = tripod.getPosition(partialTick);
+        float yaw = Mth.rotLerp(partialTick, tripod.yBodyRotO, tripod.yBodyRot);
+        Vec3 aim = tripod.beamEnd().subtract(base);
+        Vec3 aimModel = TripodGeometry.worldToModel(aim.x, aim.y, aim.z, yaw).scale(1.0 / TripodGeometry.MODEL_SCALE);
+        Matrix4f inverse = new Matrix4f(parent).invert();
+        Vector3f target = inverse.transformPosition(
+                new Vector3f((float) aimModel.x, (float) aimModel.y, (float) aimModel.z));
+        Vector3f pivot = pivot(camera);
+        Vector3f rest = pivot(muzzle).sub(pivot);
+        Vector3f wanted = target.sub(pivot);
+        if (wanted.lengthSquared() < 1.0e-6f) {
+            return;
+        }
+        Quaternionf turn = new Quaternionf().rotationTo(rest.normalize(), wanted.normalize());
+        Quaternionf blended = new Quaternionf().slerp(turn, weight);
+        setRotation(camera, LegIk.toEulerZyx(blended, new Vector3f()));
     }
 
     /** Позиция дула в этом кадре относительно сущности (блоки мира), если уже отрисовано. */
@@ -183,6 +223,15 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         for (int s = 0; s < HEAT_RAY_SEGMENTS; s++) {
             names.add("heatray_seg_" + s);
         }
+        return List.copyOf(names);
+    }
+
+    private static List<String> aimChain() {
+        List<String> names = new ArrayList<>(List.of("root", "body", "hood", "heatray_shoulder"));
+        for (int s = 0; s < HEAT_RAY_SEGMENTS; s++) {
+            names.add("heatray_seg_" + s);
+        }
+        names.add("heatray_elbow");
         return List.copyOf(names);
     }
 

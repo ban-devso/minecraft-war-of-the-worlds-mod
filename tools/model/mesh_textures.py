@@ -210,6 +210,15 @@ def lens(u, v):
     return scale(c, 0.85 + 0.2 * rings)
 
 
+def lamp(u, v):
+    """Горящий фонарь: белая середина, бледно-зелёный отражатель, тёмный край."""
+    r = math.hypot(u - 0.5, v - 0.5) * 2
+    rings = 0.5 + 0.5 * math.cos(r * 2 * math.pi * 5)
+    c = mix((255, 255, 245), (170, 235, 190), smooth(0.15, 0.7, r))
+    c = mix(c, (60, 110, 80), smooth(0.8, 1.0, r))
+    return scale(c, 0.92 + 0.08 * rings)
+
+
 def cage(u, v):
     return scale(iron(u, v), 0.85)
 
@@ -220,7 +229,7 @@ def wire(u, v):
 
 
 PAINTERS = {"hull": hull, "bell": bell, "roof": roof, "iron": iron, "leg": leg, "tentacle": tentacle,
-            "eye": eye, "lens": lens, "cage": cage, "band": band, "wire": wire}
+            "eye": eye, "lens": lens, "cage": cage, "band": band, "lamp": lamp, "wire": wire}
 
 
 def paint(pixels):

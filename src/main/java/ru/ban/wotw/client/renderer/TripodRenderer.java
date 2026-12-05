@@ -7,6 +7,7 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.phys.Vec3;
@@ -23,6 +24,8 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
 
     private final Vector3f position = new Vector3f();
     private final Vector3f normal = new Vector3f();
+    /** Темнота у текущей машины: 0 днём, 1 ночью; считается перед отрисовкой. */
+    private float night;
 
     public TripodRenderer(EntityRendererProvider.Context context) {
         super(context, new TripodModel());
@@ -42,6 +45,17 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
             super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
             return;
         }
+        drawPart(poseStack, part, buffer, packedLight, packedOverlay, colour);
+        // Стёкла глаз: днём тёмные, в темноте — горящие фонари в полную яркость
+        boolean lit = night >= LampRenderer.LIT_THRESHOLD;
+        TripodMesh.Part glass = TripodMesh.part(bone.getName() + (lit ? "#lamp" : "#eye"));
+        if (glass != null) {
+            drawPart(poseStack, glass, buffer, lit ? LightTexture.FULL_BRIGHT : packedLight, packedOverlay, colour);
+        }
+    }
+
+    private void drawPart(PoseStack poseStack, TripodMesh.Part part, VertexConsumer buffer, int light, int overlay,
+                          int colour) {
         Matrix4f pose = poseStack.last().pose();
         Matrix3f normalMatrix = poseStack.last().normal();
         float[] p = part.positions();
@@ -51,15 +65,18 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
             pose.transformPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], position);
             normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], normal).normalize();
             buffer.addVertex(position.x, position.y, position.z, colour, uv[i * 2], uv[i * 2 + 1],
-                    packedOverlay, packedLight, normal.x, normal.y, normal.z);
+                    overlay, light, normal.x, normal.y, normal.z);
         }
     }
 
     @Override
     public void render(TripodEntity tripod, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
+        night = LampRenderer.nightFactor(tripod, partialTick);
         super.render(tripod, entityYaw, partialTick, poseStack, bufferSource, packedLight);
         Vec3 camera = entityRenderDispatcher.camera.getPosition();
+        LampRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
+                night);
         Vec3 muzzle = ((TripodModel) getGeoModel()).renderedMuzzle();
         HeatRayRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 muzzle);

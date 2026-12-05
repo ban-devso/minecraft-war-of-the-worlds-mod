@@ -121,6 +121,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Vector3f> DATA_LIFT_START =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    /** Доля прочности каждой ноги для HUD игрока. */
+    private static final List<EntityDataAccessor<Float>> DATA_LEG_HEALTH = List.of(
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT),
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT),
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT));
     private static final EntityDataAccessor<Float> DATA_STEP_PROGRESS =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
 
@@ -219,6 +224,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         builder.define(DATA_LEGS_READY, false);
         builder.define(DATA_STEP_LEG, (byte) -1);
         builder.define(DATA_STEP_PROGRESS, 0.0f);
+        for (EntityDataAccessor<Float> leg : DATA_LEG_HEALTH) {
+            builder.define(leg, 1.0f);
+        }
         builder.define(DATA_BEAM_STATE, (byte) HeatRay.State.IDLE.ordinal());
         builder.define(DATA_BEAM_END, new Vector3f());
         builder.define(DATA_GRAB_PHASE, (byte) TentacleGrab.Phase.IDLE.ordinal());
@@ -320,7 +328,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         syncGrab();
         syncLegs();
         entityData.set(DATA_BEAM_STATE, (byte) heatRay.state().ordinal());
-        Vec3 end = heatRay.beamEnd();
+        // На зарядке клиенту нужна точка прицела, чтобы заранее навести генератор
+        Vec3 aim = heatRay.aim();
+        Vec3 end = heatRay.state() == HeatRay.State.CHARGING && aim != null ? aim : heatRay.beamEnd();
         entityData.set(DATA_BEAM_END, new Vector3f((float) end.x, (float) end.y, (float) end.z));
     }
 
@@ -362,15 +372,29 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return this;
     }
 
+    /** Генератор наведён на прицел: линза лежит на линии ось — цель. */
     @Override
     public Vec3 muzzle() {
-        return TripodGeometry.modelPoint(position(), TripodGeometry.MUZZLE_PX, yHeadRot);
+        return aimedMuzzle(position(), yHeadRot, heatRay.aim());
     }
 
-    /** Дуло с интерполяцией для рендера. */
+    public Vec3 heatRayPivot(Vec3 base, float headYaw) {
+        return TripodGeometry.modelPoint(base, TripodGeometry.HEAT_RAY_PIVOT_PX, headYaw);
+    }
+
+    private Vec3 aimedMuzzle(Vec3 base, float headYaw, Vec3 aim) {
+        if (aim == null) {
+            return TripodGeometry.modelPoint(base, TripodGeometry.MUZZLE_PX, headYaw);
+        }
+        Vec3 pivot = heatRayPivot(base, headYaw);
+        return pivot.add(aim.subtract(pivot).normalize().scale(TripodGeometry.HEAT_RAY_REACH));
+    }
+
+    /** Дуло с интерполяцией для рендера; на зарядке и выстреле — наведённое на прицел. */
     public Vec3 muzzle(float partialTick) {
         float headYaw = Mth.rotLerp(partialTick, yHeadRotO, yHeadRot);
-        return TripodGeometry.modelPoint(getPosition(partialTick), TripodGeometry.MUZZLE_PX, headYaw);
+        return aimedMuzzle(getPosition(partialTick), headYaw,
+                beamState() == HeatRay.State.IDLE ? null : beamEnd());
     }
 
     public HeatRay.State beamState() {
@@ -462,6 +486,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         entityData.set(DATA_LEGS_READY, true);
         entityData.set(DATA_STEP_LEG, (byte) legs.steppingLeg());
         entityData.set(DATA_STEP_PROGRESS, legs.stepProgress());
+        for (int i = 0; i < TripodGeometry.LEGS; i++) {
+            entityData.set(DATA_LEG_HEALTH.get(i), damage.legHealth(i) / TripodDamage.LEG_MAX_HEALTH);
+        }
     }
 
     private void tickClientFeet() {
@@ -489,6 +516,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             return syncedFoot(leg);
         }
         return footPrev[leg].lerp(footCurr[leg], partialTick);
+    }
+
+    /** Прочность ноги от 0 до 1 (синхронизирована для HUD). */
+    public float legHealthRatio(int leg) {
+        return entityData.get(DATA_LEG_HEALTH.get(leg));
     }
 
     public int steppingLeg() {

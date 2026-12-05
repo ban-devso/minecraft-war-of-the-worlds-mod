@@ -39,6 +39,10 @@ public final class TripodGeometry {
 
     /** Дуло теплового луча в покое, пиксели пространства модели GeckoLib (X уже инвертирован). */
     public static final Vec3 MUZZLE_PX = new Vec3(40.19, 135.9, -25.46);
+    /** Ось поворота генератора луча (кость heatray_camera): вокруг неё он наводится на цель. */
+    public static final Vec3 HEAT_RAY_PIVOT_PX = new Vec3(37.36, 134.8, -17.86);
+    /** Расстояние от оси генератора до линзы, блоки мира. */
+    public static final double HEAT_RAY_REACH = MUZZLE_PX.subtract(HEAT_RAY_PIVOT_PX).length() * PX;
     public static final Vec3 SMOKE_MUZZLE_L_PX = new Vec3(-15, 119, -16);
     public static final Vec3 SMOKE_MUZZLE_R_PX = new Vec3(15, 119, -16);
 
@@ -69,6 +73,7 @@ public final class TripodGeometry {
     private static Map<String, Vec3> modelPoints() {
         Map<String, Vec3> points = new LinkedHashMap<>();
         points.put("muzzle", MUZZLE_PX);
+        points.put("heatray_camera", HEAT_RAY_PIVOT_PX);
         points.put("smoke_muzzle_l", SMOKE_MUZZLE_L_PX);
         points.put("smoke_muzzle_r", SMOKE_MUZZLE_R_PX);
         for (int i = 0; i < TENTACLE_ROOTS_PX.size(); i++) {
