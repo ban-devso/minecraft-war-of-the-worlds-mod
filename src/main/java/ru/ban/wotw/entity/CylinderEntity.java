@@ -47,6 +47,7 @@ public class CylinderEntity extends Entity {
     private static final float REST_PITCH = 25.0f;
     /** Низ цилиндра над дном воронки, блоки. */
     private static final double BURY_LIFT = 0.5;
+    private static final int SETTLE_SCAN = 32;
     private static final DustParticleOptions GREEN_TRAIL = new DustParticleOptions(new Vector3f(0.4f, 1.0f, 0.5f), 4.0f);
 
     private static final EntityDataAccessor<Byte> DATA_STATE =
@@ -224,6 +225,7 @@ public class CylinderEntity extends Entity {
             crater = new CraterGenerator(level, BlockPos.containing(target).below(), radius, depth, random);
         } else {
             craterDone = true;
+            settle(level);
         }
         level.playSound(null, target.x, target.y, target.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE,
                 16.0f, 0.5f);
@@ -244,6 +246,23 @@ public class CylinderEntity extends Entity {
             return;
         }
         craterDone = crater.tick(level, WotwConfig.CRATER_BLOCKS_PER_TICK.get());
+        if (craterDone) {
+            settle(level);
+        }
+    }
+
+    /**
+     * Кладёт цилиндр на настоящее дно: воронка могла упереться в бедрок, а без
+     * mobGriefing её нет вовсе — иначе цилиндр торчал бы из сплошного грунта,
+     * а марсиане появлялись бы внутри блоков.
+     */
+    private void settle(ServerLevel level) {
+        BlockPos.MutableBlockPos pos = BlockPos.containing(getX(), getY() + RADIUS * 2, getZ()).mutable();
+        int bottom = Math.max(level.getMinBuildHeight(), pos.getY() - SETTLE_SCAN);
+        while (pos.getY() > bottom && !level.getBlockState(pos).blocksMotion()) {
+            pos.move(0, -1, 0);
+        }
+        setPos(getX(), pos.getY() + 1.0 + BURY_LIFT, getZ());
     }
 
     /** Из вскрытого цилиндра выползают 2–3 марсианина и копошатся в яме. */
@@ -258,6 +277,10 @@ public class CylinderEntity extends Entity {
             }
             martian.moveTo(lid.x + random.nextGaussian(), lid.y, lid.z + random.nextGaussian(), random.nextFloat() * 360,
                     0.0f);
+            // Не внутри блоков: крышка бывает вровень с грунтом
+            for (int up = 0; up < 8 && !level.noCollision(martian); up++) {
+                martian.setPos(martian.getX(), martian.getY() + 1.0, martian.getZ());
+            }
             martian.setHome(home);
             level.addFreshEntity(martian);
             martians.add(martian.getUUID());

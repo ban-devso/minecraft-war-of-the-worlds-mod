@@ -966,16 +966,17 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     }
 
     private void feedMartians(ServerLevel level) {
-        int fed = 0;
-        for (Entity prisoner : List.copyOf(getPassengers())) {
-            if (isPilot(prisoner)) {
-                continue;
+        List<LivingEntity> victims = new ArrayList<>();
+        for (Entity prisoner : getPassengers()) {
+            if (!isPilot(prisoner) && prisoner instanceof LivingEntity living) {
+                victims.add(living);
             }
-            fed++;
         }
+        int fed = victims.size();
         grab.releasePrisoners();
-        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(FEED_DISTANCE),
-                e -> e.hasEffect(MobEffects.SLOW_FALLING) && !(e instanceof TripodEntity))) {
+        // Кормят именно выпущенных: клетка висит на ~23 блока выше хитбокса машины,
+        // поиск вокруг хитбокса их не находил
+        for (LivingEntity victim : victims) {
             victim.addTag(FED_TAG);
             victim.addEffect(new MobEffectInstance(MobEffects.WITHER, FEED_EFFECT_TICKS, 1));
             victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, FEED_EFFECT_TICKS, 3));
@@ -1370,11 +1371,17 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         }
     }
 
-    /** Пилот выходит на землю рядом с основанием, а не падает из колпака. */
+    /**
+     * Пилот выходит на землю рядом с основанием, а не падает из колпака. Пленник остаётся,
+     * где был (из клетки спускается медленным падением), но не ниже поверхности: верх хитбокса
+     * присевшей машины — под землёй, и ванильная точка спешивания хоронила его в грунте.
+     */
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
         if (!isPilot(passenger)) {
-            return super.getDismountLocationForPassenger(passenger);
+            Vec3 at = passenger.position();
+            TripodTerrain.Surface ground = TripodTerrain.sample(level(), at.x, at.z);
+            return ground != null && at.y < ground.ground() ? new Vec3(at.x, ground.ground(), at.z) : at;
         }
         Vec3 spot = position().add(TripodGeometry.forward(yBodyRot).scale(PILOT_EXIT_DISTANCE));
         TripodTerrain.Surface ground = TripodTerrain.sample(level(), spot.x, spot.z);
