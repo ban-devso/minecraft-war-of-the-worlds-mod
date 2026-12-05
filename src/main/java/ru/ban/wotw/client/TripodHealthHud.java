@@ -76,8 +76,12 @@ public final class TripodHealthHud {
             shown = null;
             return;
         }
+        TripodEntity own = PilotClient.piloted();
         TripodEntity aimed = aimedTripod(mc);
         TripodEntity hit = recentlyHit(mc);
+        // Свою машину пилот видит в HUD пилота
+        aimed = aimed == own ? null : aimed;
+        hit = hit == own ? null : hit;
         if (aimed != null) {
             shown = aimed;
             visibleTicks = Math.max(visibleTicks, FADE_TICKS);

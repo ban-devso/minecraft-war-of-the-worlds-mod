@@ -15,6 +15,8 @@ import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.client.FieldGunHud;
+import ru.ban.wotw.client.PilotClient;
+import ru.ban.wotw.client.PilotHud;
 import ru.ban.wotw.client.TripodHealthHud;
 import ru.ban.wotw.entity.TripodEntity;
 
@@ -60,6 +62,26 @@ final class WotwLanguageProvider extends LanguageProvider {
                 "РЕМОНТ: узлы ×%s · корпус %s · луч %s");
         add(TripodHealthHud.KEY_OK, "✔", "✔");
         add(TripodHealthHud.KEY_NEEDED, "✘", "✘");
+        add(PilotClient.CATEGORY, "War of the Worlds", "Война миров");
+        add(PilotClient.CAGE.getName(), "Tripod: open cage", "Триножник: открыть клетку");
+        add(PilotClient.VIEW.getName(), "Tripod: hood view / third person", "Триножник: вид из колпака / третье лицо");
+        add(PilotHud.KEY_LINK, "LINK ESTABLISHED", "СВЯЗЬ УСТАНОВЛЕНА");
+        add(PilotHud.KEY_ANGLE, "OUT OF SECTOR", "ВНЕ СЕКТОРА");
+        add(PilotHud.KEY_HULL, "HULL", "КОРПУС");
+        add(PilotHud.KEY_LEGS, "LEGS", "НОГИ");
+        add(PilotHud.KEY_RAY, "HEAT-RAY", "ЛУЧ");
+        add(PilotHud.KEY_SMOKE, "BLACK SMOKE", "ЧЁРНЫЙ ДЫМ");
+        add(PilotHud.KEY_TENTACLE, "TENTACLE", "ЩУПАЛЬЦЕ");
+        add(PilotHud.KEY_READY, "READY", "ГОТОВ");
+        add(PilotHud.KEY_CHARGING, "CHARGING", "ЗАРЯДКА");
+        add(PilotHud.KEY_FIRING, "FIRING", "ОГОНЬ");
+        add(PilotHud.KEY_BROKEN, "BROKEN", "СЛОМАН");
+        add(PilotHud.KEY_COOLING, "COOLING", "ПЕРЕЗАРЯДКА");
+        add(PilotHud.KEY_REACHING, "REACHING", "ТЯНЕТСЯ");
+        add(PilotHud.KEY_CAGE, "CAGE %s/%s", "КЛЕТКА %s/%s");
+        add(PilotHud.KEY_LIFE, "LIFE SENSED: %s", "ПРИЗНАКИ ЖИЗНИ: %s");
+        add(PilotHud.KEY_CONTROLS, "W WALK   LMB FIRE   RMB/WHEEL WEAPON   G CAGE   SPACE ULLA   V VIEW   SHIFT LEAVE",
+                "W ХОД   ЛКМ ОГОНЬ   ПКМ/КОЛЕСО ОРУЖИЕ   G КЛЕТКА   ПРОБЕЛ УЛЛА   V ВИД   SHIFT ВЫХОД");
         add(FieldGunHud.KEY_HE, "HE SHELL", "ФУГАС");
         add(FieldGunHud.KEY_SHRAPNEL, "SHRAPNEL", "ШРАПНЕЛЬ");
         add(FieldGunHud.KEY_EMPTY, "NO SHELLS", "НЕТ СНАРЯДОВ");

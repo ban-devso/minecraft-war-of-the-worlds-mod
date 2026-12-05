@@ -67,6 +67,7 @@ public final class WotwCommands {
                                 .then(Commands.argument("victim", EntityArgument.entity())
                                         .executes(WotwCommands::grabWithTripods)))
                         .then(Commands.literal("down").executes(WotwCommands::downTripods))
+                        .then(Commands.literal("pilot").executes(WotwCommands::boardTripod))
                         .then(Commands.literal("repair")
                                 .then(Commands.literal("leg").executes(ctx -> repair(ctx, RepairPartItem.Subsystem.LEG)))
                                 .then(Commands.literal("hull").executes(ctx -> repair(ctx, RepairPartItem.Subsystem.HULL)))
@@ -105,6 +106,23 @@ public final class WotwCommands {
                             t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
         }
         return tripods.size();
+    }
+
+    private static int boardTripod(CommandContext<CommandSourceStack> ctx) {
+        ServerLevel level = ctx.getSource().getLevel();
+        if (level.players().isEmpty()) {
+            return 0;
+        }
+        Player player = level.players().getFirst();
+        TripodEntity nearest = null;
+        for (TripodEntity t : tripods(level)) {
+            if (!t.isDowned() && (nearest == null || t.distanceToSqr(player) < nearest.distanceToSqr(player))) {
+                nearest = t;
+            }
+        }
+        boolean boarded = nearest != null && nearest.debugBoard(player);
+        report(ctx.getSource(), "pilot boarded: " + boarded);
+        return boarded ? 1 : 0;
     }
 
     private static int repair(CommandContext<CommandSourceStack> ctx, RepairPartItem.Subsystem subsystem) {

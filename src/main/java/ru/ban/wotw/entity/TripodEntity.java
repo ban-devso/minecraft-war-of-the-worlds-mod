@@ -52,6 +52,7 @@ import ru.ban.wotw.entity.tripod.TripodFall;
 import ru.ban.wotw.entity.tripod.TripodLamps;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodLegs;
+import ru.ban.wotw.entity.tripod.TripodTerrain;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.weapon.Ballistics;
 import ru.ban.wotw.WotwSounds;
@@ -90,6 +91,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final double LIMP_SPEED = 0.55;
     /** Чем придавливает рухнувший колпак и где: полоса вдоль направления падения. */
     private static final float CRUSH_DAMAGE = 40.0f;
+    private static final double STOMP_RADIUS = 2.5;
+    private static final double STOMP_CRUSH_RADIUS = 1.3;
+    private static final float STOMP_DAMAGE = 16.0f;
+    private static final double STOMP_PUSH = 0.7;
     private static final double CRUSH_FROM = 12.0;
     private static final double CRUSH_TO = 32.0;
     private static final double CRUSH_HALF_WIDTH = 4.0;
@@ -99,6 +104,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     /** Корпус нужно починить хотя бы до этой доли, чтобы машина встала. */
     public static final float RISE_HEALTH_FRACTION = 0.5f;
     private static final float PLATE_REPAIR = 150.0f;
+    private static final double PILOT_EXIT_DISTANCE = 4.0;
+    private static final double PILOT_EYE_RAISE = 0.2;
     /** Ночью вплотную машина замечает и без света. */
     private static final double CLOSE_SIGHT = 8.0;
     /** Сколько машина помнит цель, ушедшую из луча. */
@@ -164,6 +171,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> DATA_RAY_BROKEN =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BOOLEAN);
+    /** id сущности пилота или -1: клиенту нужно знать, кто за управлением (камера, HUD). */
+    private static final EntityDataAccessor<Integer> DATA_PILOT =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_SMOKE_COOLDOWN =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.INT);
     /** Доля прочности каждой ноги для HUD игрока. */
     private static final List<EntityDataAccessor<Float>> DATA_LEG_HEALTH = List.of(
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT),
@@ -188,6 +200,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private int nextUllaTick;
     private int ullaAnswerTick = -1;
     private boolean downed;
+    private final TripodPilot pilotInput = new TripodPilot(this);
     private boolean rising;
     private UUID owner;
     private int targetSeenTick;
@@ -274,6 +287,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         builder.define(DATA_STEP_PROGRESS, 0.0f);
         builder.define(DATA_FALL, 0.0f);
         builder.define(DATA_RAY_BROKEN, false);
+        builder.define(DATA_PILOT, -1);
+        builder.define(DATA_SMOKE_COOLDOWN, 0);
         builder.define(DATA_FALL_DIR, new Vector3f(0.0f, 0.0f, 1.0f));
         for (EntityDataAccessor<Float> leg : DATA_LEG_HEALTH) {
             builder.define(leg, 1.0f);
@@ -311,6 +326,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             ulla();
             callOthers(target);
         }
+    }
+
+    /** «Улла» по команде пилота. */
+    public void hoot() {
+        ulla();
     }
 
     private void ulla() {
@@ -395,15 +415,28 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             legs.reset(level(), base, getYRot());
         }
 
-        Vec3 motion = steer(base);
+        Player pilot = pilot();
+        // Своя машина без пилота стоит; чужая идёт по навигации
+        Vec3 motion = pilot != null ? pilotInput.steer(base, pilot) : owner != null ? Vec3.ZERO : steer(base);
         walked += motion.horizontalDistance();
         stride.tick(base);
         Vec3 moved = base.add(motion);
+        int stepping = legs.steppingLeg();
         legs.tick(level(), moved, getYRot(), motion);
+        if (stepping >= 0 && legs.steppingLeg() != stepping) {
+            stomp((ServerLevel) level(), stepping);
+        }
         double crouch = Math.max(grab.isReaching() ? TripodGeometry.CROUCH_DEPTH : 0.0, isLimping() ? LIMP_CROUCH : 0.0);
         double y = legs.bodyBaseY(level(), moved, getYRot(), crouch);
         setPos(moved.x, y, moved.z);
-        boolean aimed = turnHood(heatRay.aim());
+        if (pilot != null) {
+            pilotInput.tick((ServerLevel) level(), pilot);
+        }
+        int smokeCooldown = entityData.get(DATA_SMOKE_COOLDOWN);
+        if (smokeCooldown > 0) {
+            entityData.set(DATA_SMOKE_COOLDOWN, smokeCooldown - 1);
+        }
+        boolean aimed = turnHood(pilot != null ? pilotInput.aimPoint() : heatRay.aim());
         if (isRayBroken()) {
             heatRay.stop();
         } else {
@@ -546,6 +579,23 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return TripodGeometry.forward(yaw).scale(Math.min(speed, distance));
     }
 
+    /**
+     * Ход под пилотом: корпус доворачивает к targetYaw и идёт вперёд (throttle > 0)
+     * или назад, со всеми ограничениями ног и хромоты.
+     */
+    Vec3 drive(Vec3 base, float targetYaw, double throttle) {
+        float hoodRelative = Mth.wrapDegrees(yHeadRot - yBodyRot);
+        float yaw = Mth.wrapDegrees(Mth.approachDegrees(getYRot(), targetYaw, TURN_RATE));
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw + hoodRelative;
+        double alignment = throttle > 0 ? Math.max(0.0, Math.cos(Mth.wrapDegrees(targetYaw - yaw) * Mth.DEG_TO_RAD))
+                : 1.0;
+        double speed = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * alignment * legs.speedFactor(base, yaw)
+                * (isLimping() ? LIMP_SPEED : 1.0) * throttle;
+        return TripodGeometry.forward(yaw).scale(speed);
+    }
+
     /** Стоя на месте, разворачивает корпус, если цель вне поворота колпака. */
     private void turnBodyTowardAim(Vec3 base) {
         Vec3 aim = heatRay.aim();
@@ -658,7 +708,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return getPassengers().size() < WotwConfig.CAGE_CAPACITY.get();
+        if (passenger instanceof Player player && owner != null && owner.equals(player.getUUID())) {
+            return pilot() == null;
+        }
+        return cageCount() < WotwConfig.CAGE_CAPACITY.get();
     }
 
     /** Пленники машиной не управляют; пилот появится на M3. */
@@ -681,7 +734,21 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         boolean lifting = passenger.getId() == entityData.get(DATA_GRAB_VICTIM)
                 && grabPhase() == TentacleGrab.Phase.LIFT;
         float progress = lifting ? entityData.get(DATA_GRAB_PROGRESS) : 1.0f;
-        Vec3 pos = grab.passengerPosition(passenger, getPassengers().indexOf(passenger), progress,
+        if (isPilot(passenger)) {
+            // Пилот сидит в колпаке: глаза примерно на уровне иллюминаторов
+            Vec3 seat = TripodGeometry.modelPoint(position(), TripodGeometry.PILOT_SEAT_PX, yHeadRot);
+            callback.accept(passenger, seat.x, seat.y - passenger.getEyeHeight() + PILOT_EYE_RAISE, seat.z);
+            passenger.resetFallDistance();
+            return;
+        }
+        int seatIndex = 0;
+        for (Entity other : getPassengers()) {
+            if (other == passenger) {
+                break;
+            }
+            seatIndex += isPilot(other) ? 0 : 1;
+        }
+        Vec3 pos = grab.passengerPosition(passenger, seatIndex, progress,
                 toVec(entityData.get(DATA_LIFT_START)));
         callback.accept(passenger, pos.x, pos.y, pos.z);
         passenger.resetFallDistance();
@@ -915,6 +982,13 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!(stack.getItem() instanceof RepairPartItem part)) {
+            if (stack.isEmpty() && canPilot(player)) {
+                if (!level().isClientSide) {
+                    player.startRiding(this, true);
+                    entityData.set(DATA_PILOT, player.getId());
+                }
+                return InteractionResult.sidedSuccess(level().isClientSide);
+            }
             return super.mobInteract(player, hand);
         }
         if (level().isClientSide) {
@@ -985,6 +1059,79 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return false;
     }
 
+    /** Отладка: сделать игрока владельцем и посадить пилотом. */
+    public boolean debugBoard(Player player) {
+        owner = player.getUUID();
+        goalSelector.removeAllGoals(goal -> true);
+        targetSelector.removeAllGoals(goal -> true);
+        setTarget(null);
+        if (!canPilot(player)) {
+            return false;
+        }
+        player.startRiding(this, true);
+        entityData.set(DATA_PILOT, player.getId());
+        return true;
+    }
+
+    /** Сесть может только владелец поднятой машины, и только один пилот. */
+    public boolean canPilot(Player player) {
+        return owner != null && owner.equals(player.getUUID()) && !downed && pilot() == null
+                && !player.isPassenger();
+    }
+
+    public Player pilot() {
+        int id = entityData.get(DATA_PILOT);
+        if (id < 0) {
+            return null;
+        }
+        Entity entity = level().getEntity(id);
+        return entity instanceof Player player && entity.getVehicle() == this ? player : null;
+    }
+
+    public boolean isPilot(Entity entity) {
+        return entity != null && entity.getId() == entityData.get(DATA_PILOT);
+    }
+
+    /** Пленники в клетке — все пассажиры, кроме пилота. */
+    public int cageCount() {
+        int count = 0;
+        for (Entity passenger : getPassengers()) {
+            count += isPilot(passenger) ? 0 : 1;
+        }
+        return count;
+    }
+
+    public int smokeCooldown() {
+        return entityData.get(DATA_SMOKE_COOLDOWN);
+    }
+
+    void startSmokeCooldown(int ticks) {
+        entityData.set(DATA_SMOKE_COOLDOWN, ticks);
+    }
+
+    public TripodPilot pilotControls() {
+        return pilotInput;
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (isPilot(passenger)) {
+            entityData.set(DATA_PILOT, -1);
+        }
+    }
+
+    /** Пилот выходит на землю рядом с основанием, а не падает из колпака. */
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (!isPilot(passenger)) {
+            return super.getDismountLocationForPassenger(passenger);
+        }
+        Vec3 spot = position().add(TripodGeometry.forward(yBodyRot).scale(PILOT_EXIT_DISTANCE));
+        TripodTerrain.Surface ground = TripodTerrain.sample(level(), spot.x, spot.z);
+        return new Vec3(spot.x, ground != null ? ground.ground() : getY(), spot.z);
+    }
+
     public boolean canRise() {
         return damage.brokenCount() == 0 && getHealth() >= getMaxHealth() * RISE_HEALTH_FRACTION;
     }
@@ -1003,6 +1150,23 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         int hull = Math.round(getHealth() / getMaxHealth() * 100);
         return Component.translatable(KEY_STATUS, need, hull, Math.round(RISE_HEALTH_FRACTION * 100),
                 Component.translatable(isRayBroken() ? KEY_RAY_BROKEN : KEY_RAY_OK));
+    }
+
+    /** Опустившаяся стопа давит того, кто под ней, и отбрасывает стоящих рядом. */
+    private void stomp(ServerLevel level, int leg) {
+        Vec3 foot = legs.foot(leg);
+        AABB zone = new AABB(foot, foot).inflate(STOMP_RADIUS, 1.5, STOMP_RADIUS).move(0.0, 0.5, 0.0);
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, zone,
+                e -> e != this && e.getVehicle() != this && e.isAlive())) {
+            Vec3 away = victim.position().subtract(foot).multiply(1.0, 0.0, 1.0);
+            double distance = away.length();
+            if (distance < STOMP_CRUSH_RADIUS) {
+                victim.hurt(damageSources().mobAttack(this), STOMP_DAMAGE);
+            }
+            Vec3 push = distance < 1.0e-3 ? new Vec3(1.0, 0.0, 0.0) : away.scale(1.0 / distance);
+            victim.push(push.x * STOMP_PUSH, 0.35, push.z * STOMP_PUSH);
+            victim.hurtMarked = true;
+        }
     }
 
     /** Удар о землю: грохот, пыль и обломки, придавленные под колпаком. */

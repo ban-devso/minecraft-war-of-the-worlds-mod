@@ -2,6 +2,9 @@ package ru.ban.wotw.weapon;
 
 import java.util.List;
 
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -46,6 +49,7 @@ public final class TentacleGrab {
     private Vec3 tip = Vec3.ZERO;
     private Vec3 liftStart = Vec3.ZERO;
     private Entity releasing;
+    private static final int RELEASE_SLOW_FALL_TICKS = 200;
 
     /** Счётчик нажатий прыжка: фронты нажатия за скользящее окно. */
     private static final class Struggle {
@@ -96,7 +100,7 @@ public final class TentacleGrab {
         if (phase != Phase.IDLE || cooldown > 0 || target.isPassenger() || target instanceof TripodEntity) {
             return false;
         }
-        if (owner.getPassengers().size() >= WotwConfig.CAGE_CAPACITY.get()) {
+        if (owner.cageCount() >= WotwConfig.CAGE_CAPACITY.get()) {
             return false;
         }
         // Дотянется ли присевшая машина: по горизонтали — tentacleRange, по прямой — длина с вытягиванием
@@ -187,10 +191,21 @@ public final class TentacleGrab {
 
     /** Сбитая машина: клетка разбита, все пленники на свободе, щупальце замирает. */
     public void freeAll() {
-        for (Entity passenger : List.copyOf(owner.getPassengers())) {
-            drop(passenger);
-        }
+        releasePrisoners();
         setPhase(Phase.IDLE);
+    }
+
+    /** Выпускает всех пленников (не пилота); они медленно спускаются на землю. */
+    public void releasePrisoners() {
+        for (Entity passenger : List.copyOf(owner.getPassengers())) {
+            if (owner.isPilot(passenger)) {
+                continue;
+            }
+            drop(passenger);
+            if (passenger instanceof LivingEntity living) {
+                living.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, RELEASE_SLOW_FALL_TICKS));
+            }
+        }
     }
 
     /** Место пленника: подъём от точки захвата или сиденье клетки. */

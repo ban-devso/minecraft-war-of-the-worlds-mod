@@ -143,7 +143,8 @@ public final class HeatRay {
     }
 
     private static boolean isOwnPart(Entity e, Entity self) {
-        return e == self || (e instanceof PartEntity<?> part && part.getParent() == self);
+        // Своя машина, её части и те, кто в ней (пилот, пленники), лучом не задеваются
+        return e == self || (e instanceof PartEntity<?> part && part.getParent() == self) || e.getVehicle() == self;
     }
 
     private static void burn(ServerLevel level, Entity victim, Entity self) {

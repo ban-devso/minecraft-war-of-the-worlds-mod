@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.resources.ResourceLocation;
+import ru.ban.wotw.network.WotwNetwork;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -23,6 +24,7 @@ public final class WotwMod {
         WotwSounds.register(modBus);
         WotwParticles.register(modBus);
         WotwCreativeTabs.register(modBus);
+        WotwNetwork.register(modBus);
 
         container.registerConfig(ModConfig.Type.COMMON, WotwConfig.SPEC);
     }

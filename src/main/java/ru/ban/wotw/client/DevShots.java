@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;
@@ -25,6 +26,9 @@ public final class DevShots {
     /** Кадров ожидания после скрытия интерфейса: в буфере должен быть кадр без него. */
     private static final int SETTLE_FRAMES = 3;
 
+    private static final String INPUT_REQUEST = "devinput.txt";
+    private static KeyMapping held;
+    private static int heldTicks;
     private static String pending;
     private static int frames;
     private static boolean hadGui;
@@ -53,6 +57,58 @@ public final class DevShots {
         } catch (IOException e) {
             WotwMod.LOGGER.warn("devshot request failed", e);
         }
+    }
+
+    /**
+     * Нажатия для проверок: devinput.txt со строкой «клавиша тики» (forward, back,
+     * attack, use, jump, sneak, cage, view) — клиент держит клавишу столько тиков;
+     * «look yaw pitch» — повернуть взгляд игрока.
+     */
+    @SubscribeEvent
+    static void onInputTick(ClientTickEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!ENABLED || mc.level == null) {
+            return;
+        }
+        Path request = mc.gameDirectory.toPath().resolve(INPUT_REQUEST);
+        if (held == null && Files.exists(request)) {
+            try {
+                String[] words = Files.readString(request).strip().split("\\s+");
+                Files.delete(request);
+                if (words[0].equals("look") && mc.player != null && words.length >= 3) {
+                    mc.player.setYRot(Float.parseFloat(words[1]));
+                    mc.player.setXRot(Float.parseFloat(words[2]));
+                    return;
+                }
+                held = key(mc, words[0]);
+                heldTicks = words.length > 1 ? Integer.parseInt(words[1]) : 1;
+                if (held != null) {
+                    KeyMapping.click(held.getKey());
+                }
+            } catch (IOException | RuntimeException e) {
+                WotwMod.LOGGER.warn("devinput request failed", e);
+            }
+        }
+        if (held != null) {
+            KeyMapping.set(held.getKey(), heldTicks-- > 0);
+            if (heldTicks < 0) {
+                held = null;
+            }
+        }
+    }
+
+    private static KeyMapping key(Minecraft mc, String name) {
+        return switch (name) {
+            case "forward" -> mc.options.keyUp;
+            case "back" -> mc.options.keyDown;
+            case "attack" -> mc.options.keyAttack;
+            case "use" -> mc.options.keyUse;
+            case "jump" -> mc.options.keyJump;
+            case "sneak" -> mc.options.keyShift;
+            case "cage" -> PilotClient.CAGE;
+            case "view" -> PilotClient.VIEW;
+            default -> null;
+        };
     }
 
     @SubscribeEvent

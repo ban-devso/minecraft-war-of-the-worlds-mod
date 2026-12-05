@@ -64,6 +64,12 @@ public class TripodPart extends PartEntity<TripodEntity> {
         return zone != TripodDamage.Zone.TENTACLE || getParent().isGrabbing();
     }
 
+    /** Ноги, корпус и колпак твёрдые: сквозь машину не пройти, на неё можно встать. */
+    @Override
+    public boolean canBeCollidedWith() {
+        return zone != TripodDamage.Zone.TENTACLE;
+    }
+
     @Override
     public ItemStack getPickResult() {
         return getParent().getPickResult();

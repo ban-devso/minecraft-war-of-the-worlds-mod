@@ -10,10 +10,13 @@ import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import ru.ban.wotw.client.FieldGunHud;
+import ru.ban.wotw.client.PilotClient;
+import ru.ban.wotw.client.PilotHud;
 import ru.ban.wotw.client.TripodHealthHud;
 import ru.ban.wotw.client.model.MeshAsset;
 import ru.ban.wotw.client.particle.BlackSmokeParticle;
@@ -44,9 +47,15 @@ public final class WotwModClient {
     }
 
     @SubscribeEvent
+    static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+        PilotClient.registerKeys(event);
+    }
+
+    @SubscribeEvent
     static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
         TripodHealthHud.register(event);
         FieldGunHud.register(event);
+        PilotHud.register(event);
     }
 
     @SubscribeEvent

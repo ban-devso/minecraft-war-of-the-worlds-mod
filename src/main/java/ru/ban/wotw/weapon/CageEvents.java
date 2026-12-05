@@ -19,7 +19,7 @@ public final class CageEvents {
         }
         var passenger = event.getEntityMounting();
         boolean free = tripod.isRemoved() || !tripod.isAlive() || passenger.isRemoved() || !passenger.isAlive()
-                || tripod.grab().isReleasing(passenger);
+                || tripod.grab().isReleasing(passenger) || tripod.isPilot(passenger);
         if (!free) {
             event.setCanceled(true);
         }

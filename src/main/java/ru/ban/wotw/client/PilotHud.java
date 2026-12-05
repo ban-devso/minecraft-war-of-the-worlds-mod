@@ -1,0 +1,274 @@
+package ru.ban.wotw.client;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import ru.ban.wotw.WotwMod;
+import ru.ban.wotw.config.WotwClientConfig;
+import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.entity.TripodPilot;
+import ru.ban.wotw.entity.tripod.TripodGeometry;
+import ru.ban.wotw.weapon.HeatRay;
+import ru.ban.wotw.weapon.TentacleGrab;
+
+/**
+ * HUD «нейросвязи» пилота (по мотивам референса): веки открываются при
+ * подключении, лента курса, кольцевой прицел и «вне сектора», прочность колпака
+ * и ног, оружие со статусом, клетка, признаки жизни и радар, строка клавиш.
+ */
+public final class PilotHud {
+    private static final String P = "hud.wotw.pilot.";
+    public static final String KEY_LINK = P + "link";
+    public static final String KEY_ANGLE = P + "angle";
+    public static final String KEY_HULL = P + "hull";
+    public static final String KEY_LEGS = P + "legs";
+    public static final String KEY_RAY = P + "ray";
+    public static final String KEY_SMOKE = P + "smoke";
+    public static final String KEY_TENTACLE = P + "tentacle";
+    public static final String KEY_READY = P + "ready";
+    public static final String KEY_CHARGING = P + "charging";
+    public static final String KEY_FIRING = P + "firing";
+    public static final String KEY_BROKEN = P + "broken";
+    public static final String KEY_COOLING = P + "cooling";
+    public static final String KEY_REACHING = P + "reaching";
+    public static final String KEY_CAGE = P + "cage";
+    public static final String KEY_LIFE = P + "life";
+    public static final String KEY_CONTROLS = P + "controls";
+
+    private static final int LID_TICKS = 24;
+    private static final int LINK_SHOW_FROM = 20;
+    private static final int LINK_SHOW_TO = 110;
+    private static final float SMALL = 0.75f;
+    private static final int GREEN = 0xFFA8E6B0;
+    private static final int DIM = 0xFF6E9C78;
+    private static final int FAINT = 0x806E9C78;
+    private static final int RED = 0xFFE05A48;
+    private static final int AMBER = 0xFFE0B050;
+    private static final int TRACK = 0x80203028;
+    private static final int RADAR_RANGE = 64;
+    private static final int RADAR_RADIUS = 26;
+    private static final double SECTOR = 120.0;
+
+    private PilotHud() {
+    }
+
+    public static void register(RegisterGuiLayersEvent event) {
+        event.registerAboveAll(WotwMod.id("pilot"), PilotHud::render);
+    }
+
+    private static void render(GuiGraphics g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        TripodEntity tripod = PilotClient.piloted();
+        if (tripod == null || mc.player == null || mc.options.hideGui || !WotwClientConfig.PILOT_HUD.get()) {
+            return;
+        }
+        Font font = mc.font;
+        int w = g.guiWidth();
+        int h = g.guiHeight();
+        float time = PilotClient.linkedTicks() + delta.getGameTimeDeltaPartialTick(true);
+
+        vignette(g, w, h);
+        heading(g, font, mc.player.getYRot(), tripod.yBodyRot, w / 2, 6);
+        reticle(g, font, tripod, mc.player, w / 2, h / 2, time);
+        hull(g, font, tripod, 8, h - 46);
+        weapons(g, font, tripod, w - 8, h - 58);
+        sense(g, font, tripod, mc.player, w - 8 - RADAR_RADIUS, 40);
+        small(g, font, Component.translatable(KEY_CONTROLS).getString(), w / 2, h - 10, FAINT, 0);
+        if (time > LINK_SHOW_FROM && time < LINK_SHOW_TO) {
+            float a = Math.min(1.0f, (time - LINK_SHOW_FROM) / 10.0f) * Math.min(1.0f, (LINK_SHOW_TO - time) / 15.0f);
+            small(g, font, Component.translatable(KEY_LINK).getString(), 8, 8, alpha(GREEN, a), -1);
+        }
+        lids(g, w, h, time);
+    }
+
+    /** Веки: в первые тики связи экран закрыт и открывается от центра. */
+    private static void lids(GuiGraphics g, int w, int h, float time) {
+        if (time >= LID_TICKS) {
+            return;
+        }
+        float t = time / LID_TICKS;
+        float open = t * t * (3.0f - 2.0f * t);
+        int cover = Math.round(h * 0.5f * (1.0f - open));
+        g.fill(0, 0, w, cover, 0xFF000000);
+        g.fill(0, h - cover, w, h, 0xFF000000);
+        g.fillGradient(0, cover, w, cover + 12, 0xC0000000, 0x00000000);
+        g.fillGradient(0, h - cover - 12, w, h - cover, 0x00000000, 0xC0000000);
+    }
+
+    private static void vignette(GuiGraphics g, int w, int h) {
+        g.fillGradient(0, 0, w, 30, 0x60061008, 0x00061008);
+        g.fillGradient(0, h - 40, w, h, 0x00061008, 0x80061008);
+    }
+
+    /** Лента курса: деления через 15°, буквы сторон света, засечка корпуса. */
+    private static void heading(GuiGraphics g, Font font, float viewYaw, float bodyYaw, int cx, int top) {
+        int half = 90;
+        g.fill(cx - half, top + 9, cx + half, top + 10, FAINT);
+        int first = (int) Math.ceil((viewYaw - 60.0f) / 15.0f) * 15;
+        for (int mark = first; mark <= viewYaw + 60.0f; mark += 15) {
+            int x = cx + Math.round((mark - viewYaw) * half / 60.0f);
+            boolean cardinal = Math.floorMod(mark, 90) == 0;
+            int tick = cardinal ? 5 : 2;
+            g.fill(x, top + 9 - tick, x + 1, top + 9, DIM);
+            if (cardinal) {
+                small(g, font, compass(mark), x, top, GREEN, 0);
+            }
+        }
+        int body = Math.round(Mth.wrapDegrees(bodyYaw - viewYaw) * half / 60.0f);
+        if (Math.abs(body) <= half) {
+            g.fill(cx + body - 1, top + 11, cx + body + 2, top + 13, AMBER);
+        }
+        g.fill(cx, top + 6, cx + 1, top + 12, GREEN);
+    }
+
+    private static String compass(int yaw) {
+        return switch (Math.floorMod(yaw, 360)) {
+            case 0 -> "S";
+            case 90 -> "W";
+            case 180 -> "N";
+            default -> "E";
+        };
+    }
+
+    /** Кольцевой прицел: цвет по состоянию луча; «вне сектора», если колпак не довернуть. */
+    private static void reticle(GuiGraphics g, Font font, TripodEntity tripod, Player player, int cx, int cy,
+                                float time) {
+        HeatRay.State beam = tripod.beamState();
+        int colour = beam == HeatRay.State.FIRING ? RED
+                : beam == HeatRay.State.CHARGING ? alpha(GREEN, 0.6f + 0.4f * Mth.sin(time * 0.8f)) : GREEN;
+        int radius = beam == HeatRay.State.FIRING ? 7 : 9;
+        for (int i = 0; i < 32; i++) {
+            if (i % 8 == 0) {
+                continue;
+            }
+            double a = Math.PI * 2 * i / 32;
+            int x = cx + (int) Math.round(Math.cos(a) * radius);
+            int y = cy + (int) Math.round(Math.sin(a) * radius);
+            g.fill(x, y, x + 1, y + 1, colour);
+        }
+        g.fill(cx, cy, cx + 1, cy + 1, colour);
+        g.fill(cx - radius - 4, cy, cx - radius - 1, cy + 1, colour);
+        g.fill(cx + radius + 2, cy, cx + radius + 5, cy + 1, colour);
+        double off = Math.abs(Mth.wrapDegrees(player.getYRot() - tripod.yBodyRot));
+        if (off > SECTOR) {
+            small(g, font, Component.translatable(KEY_ANGLE).getString(), cx, cy + 16, RED, 0);
+        }
+    }
+
+    private static void hull(GuiGraphics g, Font font, TripodEntity tripod, int x, int y) {
+        float health = Mth.clamp(tripod.getHealth() / tripod.getMaxHealth(), 0.0f, 1.0f);
+        small(g, font, Component.translatable(KEY_HULL).getString() + "  " + Math.round(health * 100) + "%", x, y,
+                GREEN, -1);
+        bar(g, x, y + 9, 84, 3, health, health < 0.3f ? RED : GREEN);
+        small(g, font, Component.translatable(KEY_LEGS).getString(), x, y + 17, DIM, -1);
+        for (int i = 0; i < TripodGeometry.LEGS; i++) {
+            float leg = Mth.clamp(tripod.legHealthRatio(i), 0.0f, 1.0f);
+            bar(g, x + i * 30, y + 26, 24, 2, leg, leg <= 0.0f ? RED : leg < 0.35f ? AMBER : GREEN);
+        }
+    }
+
+    /** Оружие: выбранное отмечено, у него статус; ниже клетка. */
+    private static void weapons(GuiGraphics g, Font font, TripodEntity tripod, int right, int y) {
+        TripodPilot.Weapon selected = PilotClient.weapon();
+        int line = 0;
+        for (TripodPilot.Weapon weapon : TripodPilot.Weapon.values()) {
+            boolean on = weapon == selected;
+            String name = Component.translatable(switch (weapon) {
+                case RAY -> KEY_RAY;
+                case SMOKE -> KEY_SMOKE;
+                case TENTACLE -> KEY_TENTACLE;
+            }).getString();
+            String text = on ? "▸ " + name + "  " + status(tripod, weapon) : name;
+            small(g, font, text, right, y + line * 9, on ? statusColour(tripod, weapon) : DIM, 1);
+            line++;
+        }
+        small(g, font, Component.translatable(KEY_CAGE, tripod.cageCount(), 4).getString(), right, y + line * 9 + 4,
+                DIM, 1);
+    }
+
+    private static String status(TripodEntity tripod, TripodPilot.Weapon weapon) {
+        String key = switch (weapon) {
+            case RAY -> tripod.isRayBroken() ? KEY_BROKEN : switch (tripod.beamState()) {
+                case CHARGING -> KEY_CHARGING;
+                case FIRING -> KEY_FIRING;
+                case IDLE -> KEY_READY;
+            };
+            case SMOKE -> tripod.smokeCooldown() > 0 ? KEY_COOLING : KEY_READY;
+            case TENTACLE -> tripod.grabPhase() == TentacleGrab.Phase.IDLE ? KEY_READY : KEY_REACHING;
+        };
+        return Component.translatable(key).getString();
+    }
+
+    private static int statusColour(TripodEntity tripod, TripodPilot.Weapon weapon) {
+        if (weapon == TripodPilot.Weapon.RAY && tripod.isRayBroken()) {
+            return RED;
+        }
+        if (weapon == TripodPilot.Weapon.RAY && tripod.beamState() == HeatRay.State.FIRING) {
+            return RED;
+        }
+        if (weapon == TripodPilot.Weapon.SMOKE && tripod.smokeCooldown() > 0) {
+            return AMBER;
+        }
+        return GREEN;
+    }
+
+    /** Признаки жизни: число живых в 64 блоках и радар относительно взгляда пилота. */
+    private static void sense(GuiGraphics g, Font font, TripodEntity tripod, Player player, int cx, int cy) {
+        AABB area = tripod.getBoundingBox().inflate(RADAR_RANGE, 32, RADAR_RANGE);
+        var living = tripod.level().getEntitiesOfClass(LivingEntity.class, area,
+                e -> e.isAlive() && e != tripod && e.getVehicle() != tripod);
+        small(g, font, Component.translatable(KEY_LIFE, living.size()).getString(), cx + RADAR_RADIUS,
+                cy - RADAR_RADIUS - 12, living.isEmpty() ? DIM : AMBER, 1);
+        for (int i = 0; i < 48; i++) {
+            double a = Math.PI * 2 * i / 48;
+            int x = cx + (int) Math.round(Math.cos(a) * RADAR_RADIUS);
+            int y = cy + (int) Math.round(Math.sin(a) * RADAR_RADIUS);
+            g.fill(x, y, x + 1, y + 1, FAINT);
+        }
+        g.fill(cx, cy, cx + 1, cy + 1, GREEN);
+        float yaw = player.getYRot() * Mth.DEG_TO_RAD;
+        Vec3 centre = tripod.position();
+        for (LivingEntity e : living) {
+            double dx = e.getX() - centre.x;
+            double dz = e.getZ() - centre.z;
+            // Вверх радара — куда смотрит пилот
+            double right = -dx * Math.cos(yaw) - dz * Math.sin(yaw);
+            double ahead = -dx * Math.sin(yaw) + dz * Math.cos(yaw);
+            double scale = RADAR_RADIUS / (double) RADAR_RANGE;
+            int x = cx + (int) Math.round(-right * scale);
+            int y = cy - (int) Math.round(ahead * scale);
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= RADAR_RADIUS * RADAR_RADIUS) {
+                g.fill(x - 1, y - 1, x + 1, y + 1, e instanceof Player ? RED : AMBER);
+            }
+        }
+    }
+
+    private static void bar(GuiGraphics g, int x, int y, int width, int height, float value, int colour) {
+        g.fill(x, y, x + width, y + height, TRACK);
+        g.fill(x, y, x + Math.round(width * value), y + height, colour);
+    }
+
+    /** Мелкий текст; align: -1 слева, 0 по центру, 1 справа от x. */
+    private static void small(GuiGraphics g, Font font, String text, int x, int y, int colour, int align) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0.0f);
+        g.pose().scale(SMALL, SMALL, 1.0f);
+        int width = font.width(text);
+        int dx = align < 0 ? 0 : align == 0 ? -width / 2 : -width;
+        g.drawString(font, text, dx, 0, colour, true);
+        g.pose().popPose();
+    }
+
+    private static int alpha(int argb, float a) {
+        int base = (argb >>> 24) & 0xFF;
+        return (Math.round(base * Mth.clamp(a, 0.0f, 1.0f)) << 24) | (argb & 0xFFFFFF);
+    }
+}

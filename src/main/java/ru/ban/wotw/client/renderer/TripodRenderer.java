@@ -8,11 +8,13 @@ import org.joml.Vector3f;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import ru.ban.wotw.client.PilotClient;
 import ru.ban.wotw.client.model.MeshAsset;
 import ru.ban.wotw.client.model.TripodModel;
 import ru.ban.wotw.entity.TripodEntity;
@@ -34,6 +36,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     /** Низ мира в пространстве модели и доля падения: по ним свисают провода. */
     private final Vector3f droop = new Vector3f();
     private float droopWeight;
+    private boolean hideFromInside;
 
     public TripodRenderer(EntityRendererProvider.Context context) {
         super(context, new TripodModel());
@@ -46,6 +49,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight,
                                   int packedOverlay, int colour) {
         if (bone.isHidden()) {
+            return;
+        }
+        if (hideFromInside && bone.getName().equals("hood")) {
             return;
         }
         MeshAsset.Part part = MeshAsset.TRIPOD.part(bone.getName());
@@ -103,6 +109,8 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     public void render(TripodEntity tripod, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
         night = LampRenderer.nightFactor(tripod, partialTick);
+        // Пилот в виде из колпака не должен видеть колпак изнутри
+        hideFromInside = PilotClient.piloted() == tripod && Minecraft.getInstance().options.getCameraType().isFirstPerson();
         boolean falling = tripod.isDowned();
         droopWeight = 0.0f;
         if (falling) {

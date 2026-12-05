@@ -43,6 +43,8 @@ public final class TripodGeometry {
     public static final Vec3 HEAT_RAY_PIVOT_PX = new Vec3(37.36, 134.8, -17.86);
     /** Расстояние от оси генератора до линзы, блоки мира. */
     public static final double HEAT_RAY_REACH = MUZZLE_PX.subtract(HEAT_RAY_PIVOT_PX).length() * PX;
+    /** Место пилота: у передней стенки барабана, на уровне иллюминаторов — вид вперёд без помех. */
+    public static final Vec3 PILOT_SEAT_PX = new Vec3(0, 131, -12);
     public static final Vec3 SMOKE_MUZZLE_L_PX = new Vec3(-15, 119, -16);
     public static final Vec3 SMOKE_MUZZLE_R_PX = new Vec3(15, 119, -16);
 
