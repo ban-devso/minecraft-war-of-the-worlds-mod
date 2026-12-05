@@ -117,7 +117,7 @@ root
 
 ## Текущий этап: M5 (M4 закрыт)
 
-M3 закрыт (ветки `m2-weapons`, `m3-piloting`, `m4-invasion` влиты в `master`). Сборка для игры: `./gradlew build` → `build/libs/wotw-<версия>.jar`, нужны NeoForge 21.1.268+ (Minecraft 1.21.1) и GeckoLib 4.9+ (4.x). Работа M4 — в ветке `m4-invasion`; последняя сборка — 0.4.0. Проверка: `tools/server/feed_test.sh` (кормление, без клиента), `tools/server/invade_test.sh` (падение, кратер, остывание, вскрытие, марсиане, выход машины, срыв). Отладка: `/wotw debug cylinders`, `/wotw debug skipcylinder`. Не держать больше одного клиента Minecraft одновременно (ПК пользователя).
+M3 закрыт (ветки `m2-weapons`, `m3-piloting`, `m4-invasion` влиты в `master`). Сборка для игры: `./gradlew build` → `build/libs/wotw-<версия>.jar`, нужны NeoForge 21.1.267+ (Minecraft 1.21.1; мод собирается против 21.1.267, чтобы не требовать более новых сборок) и GeckoLib 4.9+ (4.x). Работа M4 — в ветке `m4-invasion`; последняя сборка — 0.4.0. Проверка: `tools/server/feed_test.sh` (кормление, без клиента), `tools/server/invade_test.sh` (падение, кратер, остывание, вскрытие, марсиане, выход машины, срыв). Отладка: `/wotw debug cylinders`, `/wotw debug skipcylinder`. Не держать больше одного клиента Minecraft одновременно (ПК пользователя).
 
 ### M4: вторжение
 
