@@ -25,6 +25,10 @@ public final class RedWeed {
 
     /** Несколько попыток посеять траву в радиусе от точки (машина, цилиндр). */
     public static void seed(ServerLevel level, BlockPos centre, int radius, int attempts, RandomSource random) {
+        // После микробов трава только белеет и гибнет, новой не прорастает
+        if (InvasionManager.microbesActive(level)) {
+            return;
+        }
         for (int i = 0; i < attempts; i++) {
             int x = centre.getX() + random.nextInt(radius * 2 + 1) - radius;
             int z = centre.getZ() + random.nextInt(radius * 2 + 1) - radius;

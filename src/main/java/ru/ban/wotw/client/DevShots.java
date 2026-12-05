@@ -139,6 +139,7 @@ public final class DevShots {
             Screenshot.grab(mc.gameDirectory, pending + ".png", mc.getMainRenderTarget(),
                     message -> WotwMod.LOGGER.info("devshot {}: {}", pending, message.getString()));
         }
+        WotwMod.LOGGER.info("devshot {} fps={}", pending, mc.getFps());
         mc.options.hideGui = hadGui;
         pending = null;
     }
