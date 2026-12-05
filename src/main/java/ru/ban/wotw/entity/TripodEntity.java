@@ -79,6 +79,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
     private final TripodPart bodyPart;
     private final TripodPart[][] legParts = new TripodPart[TripodGeometry.LEGS][];
 
+    private double walked;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
     private final Vec3[] footCurr = new Vec3[TripodGeometry.LEGS];
 
@@ -122,6 +123,19 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
 
     public StrideNavigation stride() {
         return stride;
+    }
+
+    /** Пройденный корпусом путь, блоков; для отладки застреваний. */
+    public double walked() {
+        return walked;
+    }
+
+    public double legSpeedFactor() {
+        return legs.isReady() ? legs.speedFactor(position(), getYRot()) : 0.0;
+    }
+
+    public double legStretch() {
+        return legs.isReady() ? legs.maxStretch(position(), getYRot()) : 0.0;
     }
 
     public TripodDamage damageState() {
@@ -178,10 +192,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
         }
 
         Vec3 motion = steer(base);
+        walked += motion.horizontalDistance();
         stride.tick(base);
         Vec3 moved = base.add(motion);
         legs.tick(level(), moved, getYRot(), motion);
-        double y = legs.bodyBaseY(moved, getYRot());
+        double y = legs.bodyBaseY(level(), moved, getYRot());
         setPos(moved.x, y, moved.z);
         syncLegs();
     }
@@ -196,7 +211,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
         double dz = waypoint.z - base.z;
         double distance = Math.sqrt(dx * dx + dz * dz);
         float targetYaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0f;
-        float yaw = Mth.approachDegrees(getYRot(), targetYaw, TURN_RATE);
+        float yaw = Mth.wrapDegrees(Mth.approachDegrees(getYRot(), targetYaw, TURN_RATE));
         setYRot(yaw);
         yBodyRot = yaw;
         yHeadRot = yaw;

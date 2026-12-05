@@ -29,6 +29,9 @@ public final class StrideNavigation {
     private static final double WATER_COST = 1.5;
     private static final double WAYPOINT_REACHED = CELL * 0.75;
     private static final double SMOOTH_STEP = CELL * 0.5;
+    /** Длина шага машины: перепад maxStepHeight допустим на таком расстоянии, не на клетку. */
+    private static final double STRIDE_LENGTH = 9.0;
+    private static final int MIN_CELL_RISE = 2;
 
     private final Level level;
     private final List<Vec3> path = new ArrayList<>();
@@ -234,7 +237,11 @@ public final class StrideNavigation {
     }
 
     private static boolean canStep(TripodTerrain.Surface a, TripodTerrain.Surface b) {
-        return a != null && b != null && Math.abs(a.ground() - b.ground()) <= WotwConfig.MAX_STEP_HEIGHT.get();
+        if (a == null || b == null) {
+            return false;
+        }
+        double perCell = Math.max(MIN_CELL_RISE, WotwConfig.MAX_STEP_HEIGHT.get() * CELL / STRIDE_LENGTH);
+        return Math.abs(a.ground() - b.ground()) <= perCell;
     }
 
     private static double heuristic(int x, int z, int tx, int tz) {

@@ -20,6 +20,15 @@ public final class TripodLegs {
     private static final double LAG_SLOWDOWN = 6.0;
     private static final double LAG_STOP = 9.0;
     private static final double MAX_BODY_RISE = 0.35;
+    /** Низ корпуса держится над рельефом под ним хотя бы на столько блоков. */
+    private static final double BODY_CLEARANCE = 1.5;
+    /** Корпус держит ноги чуть короче предела, иначе проверка растяжения дрожит на границе. */
+    private static final double BODY_REACH_MARGIN = 0.97;
+    private static final double STRETCH_SLOWDOWN = 0.95;
+    private static final int FOOT_CANDIDATES = 21;
+    private static final double FOOT_SEARCH_STEP = 0.75;
+    private static final double MIN_FOOT_RADIUS = 0.4;
+    private static final double UNREACHABLE_PENALTY = 1000.0;
 
     private final Vec3[] feet = new Vec3[TripodGeometry.LEGS];
     private int stepLeg = -1;
@@ -54,23 +63,45 @@ public final class TripodLegs {
         stepLeg = -1;
     }
 
-    /** Доля скорости корпуса: ноги не должны отставать и вытягиваться в струну. */
+    /**
+     * Доля скорости корпуса: стопа не должна отставать назад по ходу движения
+     * и вытягиваться в струну. Сдвиг стопы вдоль луча ноги отставанием не считается.
+     */
     public double speedFactor(Vec3 base, float yaw) {
+        Vec3 forward = TripodGeometry.forward(yaw);
         double factor = 1.0;
         for (int i = 0; i < feet.length; i++) {
             if (i == stepLeg) {
                 continue;
             }
             Vec3 rest = TripodGeometry.restFoot(base, i, yaw);
-            double lag = horizontalDistance(feet[i], rest);
+            double lag = -((feet[i].x - rest.x) * forward.x + (feet[i].z - rest.z) * forward.z);
             factor = Math.min(factor, 1.0 - Mth.clamp((lag - LAG_SLOWDOWN) / (LAG_STOP - LAG_SLOWDOWN), 0.0, 1.0));
-            Vec3 hip = TripodGeometry.hip(base, i, yaw);
-            Vec3 ankle = feet[i].add(0.0, TripodGeometry.ANKLE, 0.0);
-            if (hip.distanceTo(ankle) > TripodGeometry.MAX_REACH) {
-                factor = 0.0;
-            }
+            double stretch = reachRatio(base, i, yaw);
+            factor = Math.min(factor, 1.0 - Mth.clamp((stretch - STRETCH_SLOWDOWN) / (1.0 - STRETCH_SLOWDOWN), 0.0, 1.0));
         }
         return factor;
+    }
+
+    /** Наибольшее отношение длины бедро–лодыжка к пределу ноги; для отладки. */
+    public double maxStretch(Vec3 base, float yaw) {
+        double max = 0.0;
+        for (int i = 0; i < feet.length; i++) {
+            Vec3 hip = TripodGeometry.hip(base, i, yaw);
+            double length = hip.distanceTo(feet[i].add(0.0, TripodGeometry.ANKLE, 0.0));
+            max = Math.max(max, length / (TripodGeometry.THIGH + TripodGeometry.SHIN));
+        }
+        return max;
+    }
+
+    private boolean overstretched(Vec3 base, int leg, float yaw) {
+        return reachRatio(base, leg, yaw) > 1.0;
+    }
+
+    /** Длина бедро–лодыжка относительно предела ноги {@link TripodGeometry#MAX_REACH}. */
+    private double reachRatio(Vec3 base, int leg, float yaw) {
+        Vec3 hip = TripodGeometry.hip(base, leg, yaw);
+        return hip.distanceTo(feet[leg].add(0.0, TripodGeometry.ANKLE, 0.0)) / TripodGeometry.MAX_REACH;
     }
 
     public void tick(Level level, Vec3 base, float yaw, Vec3 velocity) {
@@ -80,14 +111,22 @@ public final class TripodLegs {
         }
         boolean moving = velocity.horizontalDistanceSqr() > 1.0e-4;
         Vec3 lead = velocity.scale(LEAD_TICKS);
-        int leg = pickLeg(base, yaw, lead, moving);
+        Vec3[] targets = new Vec3[feet.length];
+        for (int i = 0; i < feet.length; i++) {
+            targets[i] = footTarget(level, i, base, yaw, lead);
+        }
+        int leg = pickLeg(base, yaw, targets, moving);
         if (leg >= 0) {
-            startStep(level, leg, base, yaw, lead);
+            startStep(level, leg, targets[leg]);
         }
     }
 
-    /** Высота основания корпуса: по опорам, но так, чтобы все ноги дотягивались. */
-    public double bodyBaseY(Vec3 base, float yaw) {
+    /**
+     * Высота основания корпуса: по опорам и так, чтобы все ноги дотягивались.
+     * Не ниже рельефа под корпусом — это важнее длины ног: перерастянутая нога
+     * переставится первой.
+     */
+    public double bodyBaseY(Level level, Vec3 base, float yaw) {
         double sum = 0.0;
         double maxBase = Double.MAX_VALUE;
         for (int i = 0; i < feet.length; i++) {
@@ -95,20 +134,33 @@ public final class TripodLegs {
             sum += support.y;
             Vec3 hip = TripodGeometry.hip(base, i, yaw);
             double horizontal = horizontalDistance(hip, support);
-            double reach = TripodGeometry.MAX_REACH;
+            double reach = TripodGeometry.MAX_REACH * BODY_REACH_MARGIN;
             double vertical = Math.sqrt(Math.max(0.0, reach * reach - horizontal * horizontal));
             maxBase = Math.min(maxBase, support.y + TripodGeometry.ANKLE + vertical - TripodGeometry.HIP_HEIGHT);
         }
         double desired = Math.min(sum / feet.length, maxBase);
+        TripodTerrain.Surface under = TripodTerrain.sample(level, base.x, base.z);
+        if (under != null) {
+            desired = Math.max(desired, under.ground() + BODY_CLEARANCE - TripodGeometry.BODY_BOTTOM);
+        }
         return base.y + Mth.clamp(desired - base.y, -MAX_BODY_RISE, MAX_BODY_RISE);
     }
 
-    private int pickLeg(Vec3 base, float yaw, Vec3 lead, boolean moving) {
+    /** Ошибка ноги считается от выбранной точки опоры, а не от штатной. */
+    private int pickLeg(Vec3 base, float yaw, Vec3[] targets, boolean moving) {
+        for (int i = 0; i < feet.length; i++) {
+            int leg = (nextLeg + i) % feet.length;
+            if (targets[leg] != null && overstretched(base, leg, yaw)) {
+                return leg;
+            }
+        }
         int worst = -1;
         double worstError = IDLE_TRIGGER;
         for (int i = 0; i < feet.length; i++) {
-            Vec3 target = TripodGeometry.restFoot(base, i, yaw).add(lead);
-            double error = horizontalDistance(feet[i], target);
+            if (targets[i] == null) {
+                continue;
+            }
+            double error = horizontalDistance(feet[i], targets[i]);
             if (moving && i == nextLeg && error > STEP_TRIGGER) {
                 return i;
             }
@@ -120,18 +172,45 @@ public final class TripodLegs {
         return worst;
     }
 
-    private void startStep(Level level, int leg, Vec3 base, float yaw, Vec3 lead) {
-        Vec3 target = TripodGeometry.restFoot(base, leg, yaw).add(lead);
-        TripodTerrain.Surface surface = TripodTerrain.sample(level, target.x, target.z);
-        if (surface == null) {
-            return;
-        }
+    private void startStep(Level level, int leg, Vec3 target) {
         stepLeg = leg;
         stepTick = 0;
         stepFrom = feet[leg];
-        stepTo = new Vec3(target.x, surface.ground(), target.z);
+        stepTo = target;
         stepLift = liftFor(level, stepFrom, stepTo);
         nextLeg = (leg + 1) % feet.length;
+    }
+
+    /**
+     * Точка опоры на луче ноги. Штатная — на радиусе покоя; если туда не
+     * достать (обрыв, яма), берётся ближайшая достижимая, иначе наименее растянутая.
+     */
+    private static Vec3 footTarget(Level level, int leg, Vec3 base, float yaw, Vec3 lead) {
+        Vec3 dir = TripodGeometry.legDirection(leg, yaw);
+        Vec3 hip = TripodGeometry.hip(base, leg, yaw);
+        Vec3 best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (int i = 0; i < FOOT_CANDIDATES; i++) {
+            double offset = FOOT_SEARCH_STEP * ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1);
+            double radius = TripodGeometry.REST_FOOT_RADIUS + offset;
+            if (radius < TripodGeometry.REST_FOOT_RADIUS * MIN_FOOT_RADIUS) {
+                continue;
+            }
+            double x = base.x + dir.x * radius + lead.x;
+            double z = base.z + dir.z * radius + lead.z;
+            TripodTerrain.Surface surface = TripodTerrain.sample(level, x, z);
+            if (surface == null) {
+                continue;
+            }
+            Vec3 candidate = new Vec3(x, surface.ground(), z);
+            double stretch = hip.distanceTo(candidate.add(0.0, TripodGeometry.ANKLE, 0.0)) / TripodGeometry.MAX_REACH;
+            double score = stretch <= 1.0 ? Math.abs(offset) : UNREACHABLE_PENALTY + stretch;
+            if (score < bestScore) {
+                best = candidate;
+                bestScore = score;
+            }
+        }
+        return best;
     }
 
     private void advanceStep() {
