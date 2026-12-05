@@ -23,6 +23,7 @@ import ru.ban.wotw.client.particle.BlackSmokeParticle;
 import ru.ban.wotw.client.particle.SteamParticle;
 import ru.ban.wotw.client.renderer.CylinderRenderer;
 import ru.ban.wotw.client.renderer.FieldGunRenderer;
+import ru.ban.wotw.client.renderer.MartianRenderer;
 import ru.ban.wotw.client.renderer.TripodRenderer;
 import ru.ban.wotw.config.WotwClientConfig;
 
@@ -41,6 +42,7 @@ public final class WotwModClient {
         event.registerEntityRenderer(WotwEntities.FIELD_GUN.get(), FieldGunRenderer::new);
         event.registerEntityRenderer(WotwEntities.SHELL.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(WotwEntities.CYLINDER.get(), CylinderRenderer::new);
+        event.registerEntityRenderer(WotwEntities.MARTIAN.get(), MartianRenderer::new);
     }
 
     @SubscribeEvent

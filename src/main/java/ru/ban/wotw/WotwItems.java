@@ -21,6 +21,11 @@ public final class WotwItems {
             props -> new DeferredSpawnEggItem(WotwEntities.TRIPOD, HULL_SILVER, HOOD_BRASS, props),
             new Item.Properties());
 
+    public static final DeferredItem<DeferredSpawnEggItem> MARTIAN_SPAWN_EGG = ITEMS.registerItem(
+            "martian_spawn_egg",
+            props -> new DeferredSpawnEggItem(WotwEntities.MARTIAN, 0x76706A, 0x2A201C, props),
+            new Item.Properties());
+
     public static final DeferredItem<BlockItem> BLACK_POWDER = ITEMS.registerSimpleBlockItem(WotwBlocks.BLACK_POWDER);
 
     /** Снаряд чёрного дыма; игроку не выдаётся, нужен для рендера летящей канистры. */

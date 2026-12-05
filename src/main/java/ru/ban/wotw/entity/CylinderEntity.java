@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
@@ -25,8 +27,9 @@ import ru.ban.wotw.world.CraterGenerator;
 
 /**
  * Марсианский цилиндр. Падает с зелёным следом, при ударе роет кратер (постепенно,
- * только при mobGriefing), остывает, светясь от жара, отвинчивает крышку, и
- * после сборки из ямы выходит триножник. Марсиане и сборка ими — следующим шагом M4.
+ * только при mobGriefing), остывает, светясь от жара, отвинчивает крышку; выползают
+ * марсиане и собирают машину. Убить всех до конца сборки — вторжение сорвано,
+ * иначе один из них садится в машину и та выходит из ямы.
  */
 public class CylinderEntity extends Entity {
     public enum State {
@@ -48,7 +51,14 @@ public class CylinderEntity extends Entity {
     private static final EntityDataAccessor<Float> DATA_PROGRESS =
             SynchedEntityData.defineId(CylinderEntity.class, EntityDataSerializers.FLOAT);
 
+    public static final String KEY_FOILED = "message.wotw.invasion.foiled";
+    private static final int MIN_MARTIANS = 2;
+    private static final int MAX_MARTIANS = 3;
+    private static final double FOIL_NOTICE_RANGE = 128.0;
+
     private Vec3 target;
+    private final java.util.List<java.util.UUID> martians = new java.util.ArrayList<>();
+    private boolean foiled;
     private int stateTicks;
     private CraterGenerator crater;
     private boolean craterDone;
@@ -145,6 +155,20 @@ public class CylinderEntity extends Entity {
                 }
             }
             case OPEN -> {
+                if (stateTicks == 1) {
+                    releaseMartians(level);
+                }
+                if (stateTicks % 20 == 0 && aliveMartians(level) == 0) {
+                    foil(level);
+                    return;
+                }
+                if (stateTicks % 30 == 0) {
+                    Vec3 work = target != null ? target : position();
+                    level.playSound(null, BlockPos.containing(work), SoundEvents.ANVIL_USE, SoundSource.HOSTILE,
+                            1.5f, 0.4f + random.nextFloat() * 0.2f);
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, work.x, work.y + 1.0, work.z, 10, 1.5, 0.8, 1.5,
+                            0.2);
+                }
                 if (advance(WotwConfig.ASSEMBLY_TICKS.get(), State.DONE)) {
                     emergeTripod(level);
                 }
@@ -208,7 +232,47 @@ public class CylinderEntity extends Entity {
         craterDone = crater.tick(level, WotwConfig.CRATER_BLOCKS_PER_TICK.get());
     }
 
+    /** Из вскрытого цилиндра выползают 2–3 марсианина и копошатся в яме. */
+    private void releaseMartians(ServerLevel level) {
+        int count = MIN_MARTIANS + random.nextInt(MAX_MARTIANS - MIN_MARTIANS + 1);
+        Vec3 lid = lidPosition();
+        BlockPos home = BlockPos.containing(target != null ? target : position());
+        for (int i = 0; i < count; i++) {
+            MartianEntity martian = WotwEntities.MARTIAN.get().create(level);
+            if (martian == null) {
+                continue;
+            }
+            martian.moveTo(lid.x + random.nextGaussian(), lid.y, lid.z + random.nextGaussian(), random.nextFloat() * 360,
+                    0.0f);
+            martian.setHome(home);
+            level.addFreshEntity(martian);
+            martians.add(martian.getUUID());
+        }
+    }
+
+    private int aliveMartians(ServerLevel level) {
+        martians.removeIf(id -> !(level.getEntity(id) instanceof MartianEntity m) || !m.isAlive());
+        return martians.size();
+    }
+
+    /** Все марсиане убиты до конца сборки: машины не будет. */
+    private void foil(ServerLevel level) {
+        setState(State.DONE);
+        foiled = true;
+        Vec3 at = target != null ? target : position();
+        for (ServerPlayer player : level.getPlayers(p -> p.distanceToSqr(at) < FOIL_NOTICE_RANGE * FOIL_NOTICE_RANGE)) {
+            player.displayClientMessage(Component.translatable(KEY_FOILED), true);
+        }
+    }
+
     private void emergeTripod(ServerLevel level) {
+        // Один марсианин садится в собранную машину
+        for (java.util.UUID id : martians) {
+            if (level.getEntity(id) instanceof MartianEntity pilot && pilot.isAlive()) {
+                pilot.discard();
+                break;
+            }
+        }
         TripodEntity tripod = WotwEntities.TRIPOD.get().create(level);
         if (tripod == null) {
             return;
@@ -275,6 +339,10 @@ public class CylinderEntity extends Entity {
         entityData.set(DATA_STATE, tag.getByte("State"));
         stateTicks = tag.getInt("StateTicks");
         craterDone = tag.getBoolean("CraterDone") || state() != State.COOLING;
+        foiled = tag.getBoolean("Foiled");
+        martians.clear();
+        tag.getList("Martians", net.minecraft.nbt.Tag.TAG_INT_ARRAY)
+                .forEach(t -> martians.add(net.minecraft.nbt.NbtUtils.loadUUID(t)));
         if (tag.contains("TargetX")) {
             target = new Vec3(tag.getDouble("TargetX"), tag.getDouble("TargetY"), tag.getDouble("TargetZ"));
         }
@@ -290,6 +358,10 @@ public class CylinderEntity extends Entity {
         tag.putByte("State", entityData.get(DATA_STATE));
         tag.putInt("StateTicks", stateTicks);
         tag.putBoolean("CraterDone", craterDone);
+        tag.putBoolean("Foiled", foiled);
+        net.minecraft.nbt.ListTag ids = new net.minecraft.nbt.ListTag();
+        martians.forEach(id -> ids.add(net.minecraft.nbt.NbtUtils.createUUID(id)));
+        tag.put("Martians", ids);
         if (target != null) {
             tag.putDouble("TargetX", target.x);
             tag.putDouble("TargetY", target.y);

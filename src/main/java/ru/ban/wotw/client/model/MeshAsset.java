@@ -29,10 +29,12 @@ public final class MeshAsset {
     public static final MeshAsset TRIPOD = new MeshAsset("mesh/tripod.json");
     public static final MeshAsset FIELD_GUN = new MeshAsset("mesh/field_gun.json");
     public static final MeshAsset CYLINDER = new MeshAsset("mesh/cylinder.json");
+    public static final MeshAsset MARTIAN = new MeshAsset("mesh/martian.json");
     public static final ResourceManagerReloadListener RELOAD = manager -> {
         TRIPOD.parts = null;
         FIELD_GUN.parts = null;
         CYLINDER.parts = null;
+        MARTIAN.parts = null;
     };
 
     private static final Vector3f POSITION = new Vector3f();

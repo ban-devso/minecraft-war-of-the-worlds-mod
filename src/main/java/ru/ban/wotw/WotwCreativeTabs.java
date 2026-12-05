@@ -22,6 +22,7 @@ public final class WotwCreativeTabs {
                     .icon(() -> WotwItems.TRIPOD_SPAWN_EGG.get().getDefaultInstance())
                     .displayItems((params, output) -> {
                         output.accept(WotwItems.TRIPOD_SPAWN_EGG.get());
+                        output.accept(WotwItems.MARTIAN_SPAWN_EGG.get());
                         output.accept(WotwItems.BLACK_POWDER.get());
                         output.accept(WotwItems.FIELD_GUN.get());
                         output.accept(WotwItems.HE_SHELL.get());

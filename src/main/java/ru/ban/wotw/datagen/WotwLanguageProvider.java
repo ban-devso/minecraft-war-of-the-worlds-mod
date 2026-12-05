@@ -18,6 +18,7 @@ import ru.ban.wotw.client.FieldGunHud;
 import ru.ban.wotw.client.PilotClient;
 import ru.ban.wotw.client.PilotHud;
 import ru.ban.wotw.client.TripodHealthHud;
+import ru.ban.wotw.entity.CylinderEntity;
 import ru.ban.wotw.entity.TripodEntity;
 
 /** Обе локали в одной таблице, чтобы ключи не расходились. */
@@ -48,6 +49,10 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(WotwItems.SHRAPNEL_SHELL.get().getDescriptionId(), "Shrapnel Shell", "Шрапнель");
         add(WotwEntities.SHELL.get().getDescriptionId(), "Shell", "Снаряд");
         add(WotwEntities.CYLINDER.get().getDescriptionId(), "Martian Cylinder", "Марсианский цилиндр");
+        add(WotwEntities.MARTIAN.get().getDescriptionId(), "Martian", "Марсианин");
+        add(WotwItems.MARTIAN_SPAWN_EGG.get().getDescriptionId(), "Martian Spawn Egg", "Яйцо призыва марсианина");
+        add(CylinderEntity.KEY_FOILED, "The Martians are dead — the invasion is foiled",
+                "Марсиане мертвы — вторжение сорвано");
         add(WotwItems.JOINT_ASSEMBLY.get().getDescriptionId(), "Joint Assembly", "Суставной узел");
         add(WotwItems.ARMOR_PLATE.get().getDescriptionId(), "Armour Plate", "Бронеплита");
         add(WotwItems.RAY_GENERATOR.get().getDescriptionId(), "Heat-Ray Generator", "Генератор теплового луча");

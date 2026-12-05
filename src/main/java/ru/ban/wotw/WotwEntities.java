@@ -9,6 +9,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import ru.ban.wotw.entity.CylinderEntity;
 import ru.ban.wotw.entity.FieldGunEntity;
+import ru.ban.wotw.entity.MartianEntity;
 import ru.ban.wotw.entity.ShellEntity;
 import ru.ban.wotw.entity.SmokeCanisterEntity;
 import ru.ban.wotw.entity.TripodEntity;
@@ -59,6 +60,13 @@ public final class WotwEntities {
                     .updateInterval(1)
                     .build(WotwMod.id("shell").toString()));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<MartianEntity>> MARTIAN =
+            ENTITIES.register("martian", () -> EntityType.Builder
+                    .of(MartianEntity::new, MobCategory.MONSTER)
+                    .sized(1.6f, 1.4f)
+                    .clientTrackingRange(10)
+                    .build(WotwMod.id("martian").toString()));
+
     /** Цилиндр огромный и падает издалека: трекинг 16 чанков, обновление каждый тик. */
     public static final DeferredHolder<EntityType<?>, EntityType<CylinderEntity>> CYLINDER =
             ENTITIES.register("cylinder", () -> EntityType.Builder
@@ -79,5 +87,6 @@ public final class WotwEntities {
 
     private static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(TRIPOD.get(), TripodEntity.createAttributes().build());
+        event.put(MARTIAN.get(), MartianEntity.createAttributes().build());
     }
 }
