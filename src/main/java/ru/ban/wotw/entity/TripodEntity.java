@@ -329,7 +329,22 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     public void aiStep() {
         super.aiStep();
+        if (!level().isClientSide && isNoAi() && !downed) {
+            standStill();
+        }
         updateParts();
+    }
+
+    /** Без ИИ (NoAI) машина не ходит и не стреляет, но стоит на земле: ноги и корпус по рельефу. */
+    private void standStill() {
+        Vec3 base = position();
+        if (!legs.isReady()) {
+            legs.reset(level(), base, getYRot());
+        }
+        legs.tick(level(), base, getYRot(), Vec3.ZERO);
+        double y = legs.bodyBaseY(level(), base, getYRot(), isLimping() ? LIMP_CROUCH : 0.0);
+        setPos(base.x, y, base.z);
+        syncLegs();
     }
 
     @Override
