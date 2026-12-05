@@ -24,6 +24,10 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.world.InvasionManager;
+import ru.ban.wotw.entity.CylinderEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import ru.ban.wotw.item.RepairPartItem;
 import net.minecraft.world.entity.player.Player;
 import ru.ban.wotw.entity.FieldGunEntity;
@@ -50,6 +54,10 @@ public final class WotwCommands {
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(WotwMod.MODID)
                 .requires(source -> source.hasPermission(OP_LEVEL))
+                .then(Commands.literal("invade")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(WotwCommands::invadeRandom)
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(WotwCommands::invadeAt)))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("tripods").executes(WotwCommands::listTripods))
                         .then(Commands.literal("fire")
@@ -67,6 +75,8 @@ public final class WotwCommands {
                                 .then(Commands.argument("victim", EntityArgument.entity())
                                         .executes(WotwCommands::grabWithTripods)))
                         .then(Commands.literal("down").executes(WotwCommands::downTripods))
+                        .then(Commands.literal("cylinders").executes(WotwCommands::listCylinders))
+                        .then(Commands.literal("skipcylinder").executes(WotwCommands::skipCylinders))
                         .then(Commands.literal("pilot").executes(WotwCommands::boardTripod))
                         .then(Commands.literal("repair")
                                 .then(Commands.literal("leg").executes(ctx -> repair(ctx, RepairPartItem.Subsystem.LEG)))
@@ -106,6 +116,39 @@ public final class WotwCommands {
                             t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
         }
         return tripods.size();
+    }
+
+    private static int invadeRandom(CommandContext<CommandSourceStack> ctx) {
+        ServerLevel level = ctx.getSource().getLevel();
+        CylinderEntity cylinder = InvasionManager.launchNear(level, BlockPos.containing(ctx.getSource().getPosition()),
+                level.random);
+        report(ctx.getSource(), "cylinder launched: " + (cylinder != null));
+        return cylinder != null ? 1 : 0;
+    }
+
+    private static int invadeAt(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        BlockPos at = BlockPosArgument.getLoadedBlockPos(ctx, "pos");
+        CylinderEntity cylinder = InvasionManager.launch(ctx.getSource().getLevel(), at);
+        report(ctx.getSource(), "cylinder launched: " + (cylinder != null));
+        return cylinder != null ? 1 : 0;
+    }
+
+    private static int listCylinders(CommandContext<CommandSourceStack> ctx) {
+        ServerLevel level = ctx.getSource().getLevel();
+        List<? extends CylinderEntity> all = level.getEntities(WotwEntities.CYLINDER.get(), e -> true);
+        report(ctx.getSource(), "cylinders: " + all.size());
+        for (CylinderEntity c : all) {
+            report(ctx.getSource(), String.format("cylinder #%d state=%s progress=%.2f pos=%.1f %.1f %.1f",
+                    c.getId(), c.state(), c.progress(), c.getX(), c.getY(), c.getZ()));
+        }
+        return all.size();
+    }
+
+    private static int skipCylinders(CommandContext<CommandSourceStack> ctx) {
+        List<? extends CylinderEntity> all = ctx.getSource().getLevel().getEntities(WotwEntities.CYLINDER.get(),
+                e -> true);
+        all.forEach(CylinderEntity::skipState);
+        return all.size();
     }
 
     private static int boardTripod(CommandContext<CommandSourceStack> ctx) {

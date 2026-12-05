@@ -24,6 +24,7 @@ import ru.ban.wotw.WotwParticles;
 import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.client.sound.HeatRayLoopSound;
 import ru.ban.wotw.config.WotwClientConfig;
+import ru.ban.wotw.entity.CylinderEntity;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodFall;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
@@ -37,6 +38,9 @@ import ru.ban.wotw.weapon.HeatRay;
 @EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
 public final class TripodClientEffects {
     private static final Map<TripodEntity, State> STATES = new WeakHashMap<>();
+    private static final Map<CylinderEntity, CylinderEntity.State> CYLINDERS = new WeakHashMap<>();
+    private static final double IMPACT_SHAKE_RADIUS = 192.0;
+    private static final float IMPACT_SHAKE = 5.0f;
 
     private static final double SHAKE_RADIUS = 48.0;
     private static final float SHAKE_DECAY = 0.82f;
@@ -69,6 +73,10 @@ public final class TripodClientEffects {
 
     @SubscribeEvent
     static void onEntityTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof CylinderEntity cylinder && cylinder.level().isClientSide) {
+            tickCylinder(cylinder);
+            return;
+        }
         if (!(event.getEntity() instanceof TripodEntity tripod) || !(tripod.level() instanceof ClientLevel level)) {
             return;
         }
@@ -80,6 +88,14 @@ public final class TripodClientEffects {
         state.crashed = false;
         tickSteps(level, tripod, state);
         tickBeam(tripod, state);
+    }
+
+    /** Удар цилиндра о землю трясёт всё вокруг. */
+    private static void tickCylinder(CylinderEntity cylinder) {
+        CylinderEntity.State previous = CYLINDERS.put(cylinder, cylinder.state());
+        if (previous == CylinderEntity.State.FALLING && cylinder.state() == CylinderEntity.State.COOLING) {
+            kickCamera(cylinder.position(), IMPACT_SHAKE_RADIUS, IMPACT_SHAKE);
+        }
     }
 
     /** Сбитая машина: в момент удара о землю — тряска; потом дымит и искрит колпак. */

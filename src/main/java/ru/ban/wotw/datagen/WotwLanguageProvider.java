@@ -47,6 +47,7 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(WotwItems.HE_SHELL.get().getDescriptionId(), "High-Explosive Shell", "Фугасный снаряд");
         add(WotwItems.SHRAPNEL_SHELL.get().getDescriptionId(), "Shrapnel Shell", "Шрапнель");
         add(WotwEntities.SHELL.get().getDescriptionId(), "Shell", "Снаряд");
+        add(WotwEntities.CYLINDER.get().getDescriptionId(), "Martian Cylinder", "Марсианский цилиндр");
         add(WotwItems.JOINT_ASSEMBLY.get().getDescriptionId(), "Joint Assembly", "Суставной узел");
         add(WotwItems.ARMOR_PLATE.get().getDescriptionId(), "Armour Plate", "Бронеплита");
         add(WotwItems.RAY_GENERATOR.get().getDescriptionId(), "Heat-Ray Generator", "Генератор теплового луча");
@@ -133,6 +134,11 @@ final class WotwLanguageProvider extends LanguageProvider {
         addConfig("nightlyChance", "Chance per night", "Шанс за ночь");
         addConfig("landingMinDistance", "Min landing distance", "Наименьшая дистанция падения");
         addConfig("landingMaxDistance", "Max landing distance", "Наибольшая дистанция падения");
+        addConfig("cylinderCoolTicks", "Cylinder cooling, ticks", "Остывание цилиндра, тиков");
+        addConfig("cylinderUnscrewTicks", "Lid unscrewing, ticks", "Отвинчивание крышки, тиков");
+        addConfig("assemblyTicks", "Machine assembly, ticks", "Сборка машины, тиков");
+        addConfig("craterRadius", "Crater radius", "Радиус кратера");
+        addConfig("craterBlocksPerTick", "Crater blocks per tick", "Блоков кратера за тик");
         addConfig("redWeedRadius", "Red weed radius", "Радиус красной травы");
         addConfig("microbeDays", "Days until microbes", "Дней до гибели от микробов");
         addConfig("player", "Player", "Игрок");

@@ -7,6 +7,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import ru.ban.wotw.entity.CylinderEntity;
 import ru.ban.wotw.entity.FieldGunEntity;
 import ru.ban.wotw.entity.ShellEntity;
 import ru.ban.wotw.entity.SmokeCanisterEntity;
@@ -57,6 +58,16 @@ public final class WotwEntities {
                     .clientTrackingRange(GUN_TRACKING_RANGE)
                     .updateInterval(1)
                     .build(WotwMod.id("shell").toString()));
+
+    /** Цилиндр огромный и падает издалека: трекинг 16 чанков, обновление каждый тик. */
+    public static final DeferredHolder<EntityType<?>, EntityType<CylinderEntity>> CYLINDER =
+            ENTITIES.register("cylinder", () -> EntityType.Builder
+                    .<CylinderEntity>of(CylinderEntity::new, MobCategory.MISC)
+                    .sized((float) (CylinderEntity.RADIUS * 2), (float) (CylinderEntity.RADIUS * 2))
+                    .clientTrackingRange(TRIPOD_TRACKING_RANGE)
+                    .updateInterval(1)
+                    .fireImmune()
+                    .build(WotwMod.id("cylinder").toString()));
 
     private WotwEntities() {
     }

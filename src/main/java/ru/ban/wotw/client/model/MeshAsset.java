@@ -28,9 +28,11 @@ import ru.ban.wotw.WotwMod;
 public final class MeshAsset {
     public static final MeshAsset TRIPOD = new MeshAsset("mesh/tripod.json");
     public static final MeshAsset FIELD_GUN = new MeshAsset("mesh/field_gun.json");
+    public static final MeshAsset CYLINDER = new MeshAsset("mesh/cylinder.json");
     public static final ResourceManagerReloadListener RELOAD = manager -> {
         TRIPOD.parts = null;
         FIELD_GUN.parts = null;
+        CYLINDER.parts = null;
     };
 
     private static final Vector3f POSITION = new Vector3f();
@@ -70,6 +72,16 @@ public final class MeshAsset {
             normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], NORMAL).normalize();
             buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, colour, uv[i * 2], uv[i * 2 + 1],
                     overlay, light, NORMAL.x, NORMAL.y, NORMAL.z);
+        }
+    }
+
+    /** Та же сетка цветом без текстуры — для свечения поверх (аддитивный тип рендера). */
+    public static void drawGlow(PoseStack poseStack, Part part, VertexConsumer buffer, float r, float g, float b,
+                                float a) {
+        Matrix4f pose = poseStack.last().pose();
+        float[] p = part.positions();
+        for (int i = 0, count = part.vertexCount(); i < count; i++) {
+            buffer.addVertex(pose, p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).setColor(r, g, b, a);
         }
     }
 

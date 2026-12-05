@@ -113,6 +113,26 @@ public final class WotwConfig {
             .comment("Наибольшее расстояние от игрока до места падения")
             .defineInRange("landingMaxDistance", 200, 16, 1024);
 
+    public static final ModConfigSpec.IntValue CYLINDER_COOL_TICKS = BUILDER
+            .comment("Сколько тиков цилиндр остывает в кратере, прежде чем отвинтится крышка")
+            .defineInRange("cylinderCoolTicks", 2400, 20, 72000);
+
+    public static final ModConfigSpec.IntValue CYLINDER_UNSCREW_TICKS = BUILDER
+            .comment("Сколько тиков отвинчивается крышка")
+            .defineInRange("cylinderUnscrewTicks", 300, 20, 6000);
+
+    public static final ModConfigSpec.IntValue ASSEMBLY_TICKS = BUILDER
+            .comment("Сколько тиков марсиане собирают машину после вскрытия цилиндра")
+            .defineInRange("assemblyTicks", 1200, 20, 72000);
+
+    public static final ModConfigSpec.IntValue CRATER_RADIUS = BUILDER
+            .comment("Радиус кратера от падения цилиндра")
+            .defineInRange("craterRadius", 11, 4, 32);
+
+    public static final ModConfigSpec.IntValue CRATER_BLOCKS_PER_TICK = BUILDER
+            .comment("Сколько блоков кратера меняется за тик (кратер роется постепенно)")
+            .defineInRange("craterBlocksPerTick", 300, 16, 4096);
+
     public static final ModConfigSpec.IntValue RED_WEED_RADIUS = BUILDER
             .comment("Радиус распространения красной травы от машины")
             .defineInRange("redWeedRadius", 64, 0, 256);
