@@ -199,6 +199,124 @@ def red_weed_mat():
     return px
 
 
+# ---------- марсианский сплав: иконки ----------
+# Маски 16×16: H — металл сплава, h — его тень, w — дерево рукояти, k — тёмная кромка
+ALLOY = (186, 196, 194)
+ALLOY_DARK = (104, 116, 116)
+WOOD = (110, 78, 44)
+EDGE = (52, 58, 60)
+
+MASKS = {
+    "martian_alloy_sword": [
+        "..............kk", ".............kHk", "............kHhk", "...........kHhk.",
+        "..........kHhk..", ".........kHhk...", "........kHhk....", ".......kHhk.....",
+        "..kk..kHhk......", "..kHkkHhk.......", "...kHHhk........", "...kwHk.........",
+        "..kwkkHk........", ".kwk..kk........", "kwk.............", "kk.............."],
+    "martian_alloy_pickaxe": [
+        "....kkkkkk......", "..kkHHHHHHkk....", ".kHHhhhhhhHHk...", ".kHhk...kkwhHk..",
+        "..kk....kwk.kHk.", "........kwk..kHk", ".......kwk...kHk", "......kwk.....kk",
+        ".....kwk........", "....kwk.........", "...kwk..........", "..kwk...........",
+        ".kwk............", "kwk.............", "kk..............", "................"],
+    "martian_alloy_axe": [
+        ".....kkk........", "....kHHHk.......", "...kHHhHHk......", "..kHHhhkwk......",
+        "..kHhhkwk.......", "...kkkwk........", ".....kwk........", "....kwk.........",
+        "...kwk..........", "..kwk...........", ".kwk............", "kwk.............",
+        "kk..............", "................", "................", "................"],
+    "martian_alloy_shovel": [
+        "...........kkk..", "..........kHHHk.", ".........kHHhHk.", "........kHHhhk..",
+        "........kHhhk...", ".......kwkkk....", "......kwk.......", ".....kwk........",
+        "....kwk.........", "...kwk..........", "..kwk...........", ".kwk............",
+        "kwk.............", "kk..............", "................", "................"],
+    "martian_alloy_hoe": [
+        "........kkkk....", ".......kHHHHk...", "......kHhkkwk...", ".......kk.kwk...",
+        "........kwk.....", ".......kwk......", "......kwk.......", ".....kwk........",
+        "....kwk.........", "...kwk..........", "..kwk...........", ".kwk............",
+        "kwk.............", "kk..............", "................", "................"],
+    "martian_alloy_ingot": [
+        "................", "................", "................", "................",
+        "................", "....kkkkkkkk....", "...kHHHHHHHHk...", "..kHHHHHHHHhhk..",
+        ".kHhhhhhhhhhhk..", ".kkkkkkkkkkkk...", "................", "................",
+        "................", "................", "................", "................"],
+    "martian_alloy_helmet": [
+        "................", "................", "....kkkkkkkk....", "...kHHHHHHHHk...",
+        "..kHHHHHHHHHHk..", "..kHhkkkkkkhHk..", "..kHk......kHk..", "..kHk......kHk..",
+        "..kkk......kkk..", "................", "................", "................",
+        "................", "................", "................", "................"],
+    "martian_alloy_chestplate": [
+        "................", "..kkk......kkk..", "..kHHk....kHHk..", "..kHHHkkkkHHHk..",
+        "...kHHHHHHHHk...", "...kHHhHHhHHk...", "....kHHHHHHk....", "....kHhHHhHk....",
+        "....kHHHHHHk....", "....kHhhhhHk....", "....kkkkkkkk....", "................",
+        "................", "................", "................", "................"],
+    "martian_alloy_leggings": [
+        "................", "....kkkkkkkk....", "....kHHHHHHk....", "....kHhhhhHk....",
+        "....kHHkkHHk....", "....kHHk.kHHk...", "....kHHk.kHHk...", "...kHHk..kHHk...",
+        "...kHhk..kHhk...", "...kHhk..kHhk...", "...kkkk..kkkk...", "................",
+        "................", "................", "................", "................"],
+    "martian_alloy_boots": [
+        "................", "................", "................", "................",
+        "...kkk....kkk...", "...kHk....kHk...", "...kHk....kHk...", "...kHk....kHk...",
+        "..kHHk...kHHk...", ".kHHhk..kHHhk...", ".kkkkk..kkkkk...", "................",
+        "................", "................", "................", "................"],
+}
+
+
+def mask_icon(rows, glow=False):
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            n = 1 + 0.06 * (noise(x, y, 91) - 0.5)
+            if ch == "H":
+                c = ALLOY
+            elif ch == "h":
+                c = ALLOY_DARK
+            elif ch == "w":
+                c = WOOD
+            elif ch == "k":
+                c = EDGE
+            else:
+                continue
+            px[y][x] = tuple(min(255, int(v * n)) for v in c) + (255,)
+    return px
+
+
+def alloy_scrap():
+    """Куски сплава: рваные обломки с опалёнными краями."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for cx, cy, r in ((5, 6, 3.4), (10, 9, 3.0), (6, 11, 2.4)):
+        for y in range(SIZE):
+            for x in range(SIZE):
+                d = math.hypot(x - cx, y - cy) + 1.2 * (noise(x, y, 93) - 0.5)
+                if d < r:
+                    c = ALLOY if d < r - 1.2 else EDGE
+                    k = 0.85 + 0.3 * noise(x * 3, y * 3, 94)
+                    px[y][x] = tuple(min(255, int(v * k)) for v in c) + (255,)
+    return px
+
+
+def hand_heat_ray():
+    """Ручной луч: снятый с машины генератор-камера с рукоятью и зелёной линзой."""
+    px = ray_generator()
+    for y in range(11, 16):
+        for x in range(3, 6):
+            px[y][x] = (70, 60, 50, 255)
+    return px
+
+
+def armor_layer(legs):
+    """Слой брони 64×32: сплав пластинами с заклёпками по всей развёртке."""
+    w, h = 64, 32
+    px = [[(0, 0, 0, 0)] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            seam = (x % 8 == 0) or (y % 6 == 0)
+            k = 0.82 + 0.22 * noise(x, y, 95 + legs)
+            c = EDGE if seam else ALLOY
+            if not seam and (x % 8 == 1 and y % 6 == 1):
+                c = (220, 228, 226)
+            px[y][x] = tuple(min(255, int(v * k)) for v in c) + (255,)
+    return px
+
+
 STEAM_SIZE = 32
 STEAM_FRAMES = 8
 
@@ -231,7 +349,29 @@ def steam_frame(frame):
     return px
 
 
+def png_wide(pixels):
+    height, width = len(pixels), len(pixels[0])
+    rows = [bytes([0]) + b"".join(bytes(p) for p in row) for row in pixels]
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
+
+
 def main(assets):
+    for name, rows in MASKS.items():
+        with open(f"{assets}/textures/item/{name}.png", "wb") as f:
+            f.write(png(mask_icon(rows)))
+    with open(f"{assets}/textures/item/martian_alloy_scrap.png", "wb") as f:
+        f.write(png(alloy_scrap()))
+    with open(f"{assets}/textures/item/hand_heat_ray.png", "wb") as f:
+        f.write(png(hand_heat_ray()))
+    os.makedirs(f"{assets}/textures/models/armor", exist_ok=True)
+    for layer, legs in ((1, 0), (2, 1)):
+        with open(f"{assets}/textures/models/armor/martian_alloy_layer_{layer}.png", "wb") as f:
+            f.write(png_wide(armor_layer(legs)))
     os.makedirs(f"{assets}/textures/particle", exist_ok=True)
     for frame in range(STEAM_FRAMES):
         with open(f"{assets}/textures/particle/steam_{frame}.png", "wb") as f:

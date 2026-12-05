@@ -27,7 +27,9 @@ public final class WotwDataGenerators {
         generator.addProvider(event.includeServer(), new WotwDatapackProvider(output, event.getLookupProvider()));
         generator.addProvider(event.includeServer(), new WotwRecipeProvider(output, event.getLookupProvider()));
         generator.addProvider(event.includeServer(), WotwLootProvider.create(output, event.getLookupProvider()));
-        generator.addProvider(event.includeServer(),
+        WotwBlockTagsProvider blockTags = generator.addProvider(event.includeServer(),
                 new WotwBlockTagsProvider(output, event.getLookupProvider(), event.getExistingFileHelper()));
+        generator.addProvider(event.includeServer(), new WotwItemTagsProvider(output, event.getLookupProvider(),
+                blockTags.contentsGetter(), event.getExistingFileHelper()));
     }
 }

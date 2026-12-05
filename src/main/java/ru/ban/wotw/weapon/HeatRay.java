@@ -118,28 +118,35 @@ public final class HeatRay {
 
     private void fire(ServerLevel level, Vec3 muzzle, Vec3 aim) {
         Vec3 dir = aim.subtract(muzzle).normalize();
-        Vec3 end = muzzle.add(dir.scale(WotwConfig.HEAT_RAY_RANGE.get()));
-        Entity self = owner.shooter();
-        BlockHitResult blockHit = level.clip(new ClipContext(muzzle, end, ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.ANY, self));
-        Vec3 blockEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
-
-        AABB sweep = new AABB(muzzle, blockEnd).inflate(ENTITY_SEARCH_MARGIN);
-        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(level, self, muzzle, blockEnd, sweep,
-                e -> e.isAlive() && e.isPickable() && !isOwnPart(e, self));
-        if (entityHit != null) {
-            beamEnd = entityHit.getLocation();
-            burn(level, entityHit.getEntity(), self);
-        } else {
-            beamEnd = blockEnd;
-            if (blockHit.getType() == HitResult.Type.BLOCK) {
-                scorch(level, blockHit, self);
-            }
-        }
+        beamEnd = shoot(level, owner.shooter(), muzzle, dir, WotwConfig.HEAT_RAY_RANGE.get(),
+                WotwConfig.HEAT_RAY_DAMAGE.get().floatValue());
         if (stateTicks % SOUND_INTERVAL == 1) {
             level.playSound(null, beamEnd.x, beamEnd.y, beamEnd.z, SoundEvents.FIRECHARGE_USE,
                     SoundSource.HOSTILE, 1.5f, 0.6f);
         }
+    }
+
+    /**
+     * Один тик луча: до первого существа или блока на дальности range. Существо
+     * горит и получает урон, блок плавится по правилам луча (бюджет и mobGriefing).
+     * @return точка, где луч остановился
+     */
+    public static Vec3 shoot(ServerLevel level, Entity self, Vec3 from, Vec3 dir, double range, float damage) {
+        Vec3 end = from.add(dir.scale(range));
+        BlockHitResult blockHit = level.clip(new ClipContext(from, end, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.ANY, self));
+        Vec3 blockEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
+        AABB sweep = new AABB(from, blockEnd).inflate(ENTITY_SEARCH_MARGIN);
+        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(level, self, from, blockEnd, sweep,
+                e -> e.isAlive() && e.isPickable() && !isOwnPart(e, self));
+        if (entityHit != null) {
+            burn(level, entityHit.getEntity(), self, damage);
+            return entityHit.getLocation();
+        }
+        if (blockHit.getType() == HitResult.Type.BLOCK) {
+            scorch(level, blockHit, self);
+        }
+        return blockEnd;
     }
 
     private static boolean isOwnPart(Entity e, Entity self) {
@@ -147,11 +154,10 @@ public final class HeatRay {
         return e == self || (e instanceof PartEntity<?> part && part.getParent() == self) || e.getVehicle() == self;
     }
 
-    private static void burn(ServerLevel level, Entity victim, Entity self) {
+    private static void burn(ServerLevel level, Entity victim, Entity self, float damage) {
         Entity hurtTarget = victim instanceof PartEntity<?> part ? part.getParent() : victim;
         hurtTarget.igniteForSeconds(FIRE_SECONDS);
-        victim.hurt(level.damageSources().source(WotwDamageTypes.HEAT_RAY, self),
-                WotwConfig.HEAT_RAY_DAMAGE.get().floatValue());
+        victim.hurt(level.damageSources().source(WotwDamageTypes.HEAT_RAY, self), damage);
     }
 
     /** Действие на блок в точке попадания и соседей, в пределах бюджета. */

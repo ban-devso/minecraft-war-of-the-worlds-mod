@@ -24,5 +24,17 @@ final class WotwItemModelProvider extends ItemModelProvider {
         basicItem(WotwItems.JOINT_ASSEMBLY.get());
         basicItem(WotwItems.ARMOR_PLATE.get());
         basicItem(WotwItems.RAY_GENERATOR.get());
+        basicItem(WotwItems.MARTIAN_ALLOY_SCRAP.get());
+        basicItem(WotwItems.MARTIAN_ALLOY_INGOT.get());
+        basicItem(WotwItems.MARTIAN_HELMET.get());
+        basicItem(WotwItems.MARTIAN_CHESTPLATE.get());
+        basicItem(WotwItems.MARTIAN_LEGGINGS.get());
+        basicItem(WotwItems.MARTIAN_BOOTS.get());
+        handheldItem(WotwItems.MARTIAN_SWORD.get());
+        handheldItem(WotwItems.MARTIAN_PICKAXE.get());
+        handheldItem(WotwItems.MARTIAN_AXE.get());
+        handheldItem(WotwItems.MARTIAN_SHOVEL.get());
+        handheldItem(WotwItems.MARTIAN_HOE.get());
+        handheldItem(WotwItems.HAND_HEAT_RAY.get());
     }
 }

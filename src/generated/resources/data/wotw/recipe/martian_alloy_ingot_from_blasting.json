@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 1.0,
+  "ingredient": {
+    "item": "wotw:martian_alloy_scrap"
+  },
+  "result": {
+    "count": 1,
+    "id": "wotw:martian_alloy_ingot"
+  }
+}

@@ -12,6 +12,10 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import ru.ban.wotw.item.RepairPartItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.network.chat.Component;
@@ -56,6 +60,7 @@ import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodLegs;
 import ru.ban.wotw.entity.tripod.TripodTerrain;
 import ru.ban.wotw.WotwEntities;
+import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.weapon.Ballistics;
 import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.weapon.HeatRay;
@@ -120,6 +125,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     public static final float RISE_HEALTH_FRACTION = 0.5f;
     private static final float PLATE_REPAIR = 150.0f;
     private static final double PILOT_EXIT_DISTANCE = 4.0;
+    private static final int SALVAGE_TOTAL = 12;
+    private static final int SALVAGE_COOLDOWN = 20;
+    private static final int SALVAGE_TOOL_WEAR = 3;
+    private static final float SALVAGE_PART_CHANCE = 0.2f;
+    public static final String KEY_SALVAGE = "message.wotw.salvage";
     private static final double PILOT_EYE_RAISE = 0.2;
     /** Ночью вплотную машина замечает и без света. */
     private static final double CLOSE_SIGHT = 8.0;
@@ -220,6 +230,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private boolean downed;
     private final TripodPilot pilotInput = new TripodPilot(this);
     private boolean rising;
+    private int salvaged;
     private UUID owner;
     private int targetSeenTick;
     /** Яма своего цилиндра: туда машина несёт пленников. */
@@ -1131,6 +1142,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if ((downed || isLifeless()) && stack.isCorrectToolForDrops(Blocks.DIAMOND_ORE.defaultBlockState())) {
+            if (!level().isClientSide && !player.getCooldowns().isOnCooldown(stack.getItem())) {
+                salvage((ServerLevel) level(), player, stack, hand);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (!(stack.getItem() instanceof RepairPartItem part)) {
             if (stack.isEmpty() && canPilot(player)) {
                 if (!level().isClientSide) {
@@ -1177,6 +1194,48 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             player.displayClientMessage(repairStatus(), true);
         }
         return true;
+    }
+
+    /**
+     * Разборка обломка киркой (железной и лучше): куски марсианского сплава, иногда
+     * деталь ремонта; после SALVAGE_TOTAL заходов обломок разобран, последним выпадает
+     * ручной тепловой луч.
+     */
+    private void salvage(ServerLevel level, Player player, ItemStack tool, InteractionHand hand) {
+        player.getCooldowns().addCooldown(tool.getItem(), SALVAGE_COOLDOWN);
+        tool.hurtAndBreak(SALVAGE_TOOL_WEAR, player, hand == InteractionHand.MAIN_HAND
+                ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        salvaged++;
+        Vec3 at = player.position().add(player.getViewVector(1.0f).scale(1.5)).add(0.0, 1.0, 0.0);
+        drop(level, at, new ItemStack(WotwItems.MARTIAN_ALLOY_SCRAP.get(), 1 + random.nextInt(3)));
+        if (random.nextFloat() < SALVAGE_PART_CHANCE) {
+            Item part = switch (random.nextInt(3)) {
+                case 0 -> WotwItems.JOINT_ASSEMBLY.get();
+                case 1 -> WotwItems.ARMOR_PLATE.get();
+                default -> WotwItems.RAY_GENERATOR.get();
+            };
+            drop(level, at, new ItemStack(part));
+        }
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_HIT, getSoundSource(), 1.0f,
+                0.7f + random.nextFloat() * 0.3f);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 14, 0.4, 0.4, 0.4, 0.2);
+        if (salvaged >= SALVAGE_TOTAL) {
+            drop(level, at, new ItemStack(WotwItems.HAND_HEAT_RAY.get()));
+            drop(level, at, new ItemStack(WotwItems.MARTIAN_ALLOY_SCRAP.get(), 3 + random.nextInt(4)));
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 2.0, getZ(), 40, 4.0, 2.0, 4.0, 0.05);
+            level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), getSoundSource(),
+                    2.0f, 1.2f);
+            grab.freeAll();
+            discard();
+        } else {
+            player.displayClientMessage(Component.translatable(KEY_SALVAGE, salvaged, SALVAGE_TOTAL), true);
+        }
+    }
+
+    private static void drop(ServerLevel level, Vec3 at, ItemStack stack) {
+        ItemEntity item = new ItemEntity(level, at.x, at.y, at.z, stack);
+        item.setDefaultPickUpDelay();
+        level.addFreshEntity(item);
     }
 
     /** @return деталь пошла в дело (было что чинить) */
@@ -1373,6 +1432,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         super.addAdditionalSaveData(tag);
         damage.save(tag);
         tag.putBoolean(TAG_DOWNED, downed);
+        tag.putInt("Salvaged", salvaged);
         tag.putBoolean(TAG_RAY_BROKEN, isRayBroken());
         tag.putLong("LandedAt", landedAt);
         tag.putBoolean("Lifeless", isLifeless());
@@ -1400,6 +1460,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             legs.setBroken(i, damage.isBroken(i));
         }
         entityData.set(DATA_RAY_BROKEN, tag.getBoolean(TAG_RAY_BROKEN));
+        salvaged = tag.getInt("Salvaged");
         if (tag.contains("LandedAt") && tag.getLong("LandedAt") != -1L) {
             landedAt = tag.getLong("LandedAt");
         }

@@ -56,6 +56,21 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(CylinderEntity.KEY_FOILED, "The Martians are dead — the invasion is foiled",
                 "Марсиане мертвы — вторжение сорвано");
         add(WotwItems.JOINT_ASSEMBLY.get().getDescriptionId(), "Joint Assembly", "Суставной узел");
+        add(WotwItems.MARTIAN_ALLOY_SCRAP.get().getDescriptionId(), "Martian Alloy Scrap", "Обломки марсианского сплава");
+        add(WotwItems.MARTIAN_ALLOY_INGOT.get().getDescriptionId(), "Martian Alloy Ingot", "Слиток марсианского сплава");
+        add(WotwItems.MARTIAN_SWORD.get().getDescriptionId(), "Martian Alloy Sword", "Меч из марсианского сплава");
+        add(WotwItems.MARTIAN_PICKAXE.get().getDescriptionId(), "Martian Alloy Pickaxe", "Кирка из марсианского сплава");
+        add(WotwItems.MARTIAN_AXE.get().getDescriptionId(), "Martian Alloy Axe", "Топор из марсианского сплава");
+        add(WotwItems.MARTIAN_SHOVEL.get().getDescriptionId(), "Martian Alloy Shovel", "Лопата из марсианского сплава");
+        add(WotwItems.MARTIAN_HOE.get().getDescriptionId(), "Martian Alloy Hoe", "Мотыга из марсианского сплава");
+        add(WotwItems.MARTIAN_HELMET.get().getDescriptionId(), "Martian Alloy Helmet", "Шлем из марсианского сплава");
+        add(WotwItems.MARTIAN_CHESTPLATE.get().getDescriptionId(), "Martian Alloy Chestplate",
+                "Нагрудник из марсианского сплава");
+        add(WotwItems.MARTIAN_LEGGINGS.get().getDescriptionId(), "Martian Alloy Leggings",
+                "Поножи из марсианского сплава");
+        add(WotwItems.MARTIAN_BOOTS.get().getDescriptionId(), "Martian Alloy Boots", "Ботинки из марсианского сплава");
+        add(WotwItems.HAND_HEAT_RAY.get().getDescriptionId(), "Hand Heat-Ray", "Ручной тепловой луч");
+        add(TripodEntity.KEY_SALVAGE, "Salvaging the wreck: %s/%s", "Разборка обломков: %s/%s");
         add(WotwItems.ARMOR_PLATE.get().getDescriptionId(), "Armour Plate", "Бронеплита");
         add(WotwItems.RAY_GENERATOR.get().getDescriptionId(), "Heat-Ray Generator", "Генератор теплового луча");
         add(TripodEntity.KEY_STATUS, "Broken legs: %s · hull %s%% (needs %s%%) · ray: %s",

@@ -32,6 +32,18 @@ public final class WotwCreativeTabs {
                         output.accept(WotwItems.JOINT_ASSEMBLY.get());
                         output.accept(WotwItems.ARMOR_PLATE.get());
                         output.accept(WotwItems.RAY_GENERATOR.get());
+                        output.accept(WotwItems.MARTIAN_ALLOY_SCRAP.get());
+                        output.accept(WotwItems.MARTIAN_ALLOY_INGOT.get());
+                        output.accept(WotwItems.MARTIAN_SWORD.get());
+                        output.accept(WotwItems.MARTIAN_PICKAXE.get());
+                        output.accept(WotwItems.MARTIAN_AXE.get());
+                        output.accept(WotwItems.MARTIAN_SHOVEL.get());
+                        output.accept(WotwItems.MARTIAN_HOE.get());
+                        output.accept(WotwItems.MARTIAN_HELMET.get());
+                        output.accept(WotwItems.MARTIAN_CHESTPLATE.get());
+                        output.accept(WotwItems.MARTIAN_LEGGINGS.get());
+                        output.accept(WotwItems.MARTIAN_BOOTS.get());
+                        output.accept(WotwItems.HAND_HEAT_RAY.get());
                     })
                     .build());
 
