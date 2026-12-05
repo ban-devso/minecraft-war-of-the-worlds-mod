@@ -340,6 +340,76 @@
       0,
       "math.cos(query.anim_time * 55 + 475) * 8.6"
      ]
+    },
+    "arm_l_seg_0": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 0) * 6",
+      "math.sin(query.anim_time * 50 + 0) * 10",
+      "9 + math.sin(query.anim_time * 60 + 0) * 12"
+     ]
+    },
+    "arm_l_seg_1": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 30) * 6",
+      "math.sin(query.anim_time * 50 + 40) * 10",
+      "9 + math.sin(query.anim_time * 60 + 35) * 12"
+     ]
+    },
+    "arm_l_seg_2": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 60) * 6",
+      "math.sin(query.anim_time * 50 + 80) * 10",
+      "9 + math.sin(query.anim_time * 60 + 70) * 12"
+     ]
+    },
+    "arm_l_seg_3": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 90) * 6",
+      "math.sin(query.anim_time * 50 + 120) * 10",
+      "9 + math.sin(query.anim_time * 60 + 105) * 12"
+     ]
+    },
+    "arm_l_seg_4": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 120) * 6",
+      "math.sin(query.anim_time * 50 + 160) * 10",
+      "9 + math.sin(query.anim_time * 60 + 140) * 12"
+     ]
+    },
+    "arm_l_seg_5": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 150) * 6",
+      "math.sin(query.anim_time * 50 + 200) * 10",
+      "9 + math.sin(query.anim_time * 60 + 175) * 12"
+     ]
+    },
+    "arm_l_seg_6": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 180) * 6",
+      "math.sin(query.anim_time * 50 + 240) * 10",
+      "9 + math.sin(query.anim_time * 60 + 210) * 12"
+     ]
+    },
+    "arm_l_seg_7": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 210) * 6",
+      "math.sin(query.anim_time * 50 + 280) * 10",
+      "9 + math.sin(query.anim_time * 60 + 245) * 12"
+     ]
+    },
+    "arm_l_seg_8": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 240) * 6",
+      "math.sin(query.anim_time * 50 + 320) * 10",
+      "9 + math.sin(query.anim_time * 60 + 280) * 12"
+     ]
+    },
+    "arm_l_seg_9": {
+     "rotation": [
+      "math.sin(query.anim_time * 40 + 270) * 6",
+      "math.sin(query.anim_time * 50 + 360) * 10",
+      "9 + math.sin(query.anim_time * 60 + 315) * 12"
+     ]
     }
    }
   }

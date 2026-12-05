@@ -24,8 +24,11 @@ TENTACLE_SEGMENTS = 8
 TENTACLE_SEG_LEN = 6.0
 WIRES = 28
 
-# Знак поворота куба вокруг X в Blockbench (проверено загрузкой в Blockbench)
+# Знаки поворота куба вокруг X и Y в Blockbench (проверено загрузкой в Blockbench)
 ROT_X_SIGN = -1.0
+ROT_Y_SIGN = 1.0
+ARM_SEGMENTS = 10
+ARM_SEG_LEN = 4.5
 
 TEX = 64
 SWATCHES = {
@@ -171,6 +174,60 @@ def wire_cubes():
     return cubes
 
 
+def eye(side):
+    """Глаз-иллюминатор на передне-боковой грани барабана; side = +1 слева, -1 справа."""
+    angle = 45.0 * side
+    rad = math.radians(angle)
+    dx, dz = math.sin(rad), -math.cos(rad)
+    rot = [0, -angle * ROT_Y_SIGN, 0]
+    disk = [dx * 14.4, 131, dz * 14.4]
+    pupil = [dx * 15.0 - dz * 1.2 * side, 130.5, dz * 15.0 + dx * 1.2 * side]
+    return [centered(disk, [9, 9, 1], "eye", rotation=rot, pivot=disk),
+            centered(pupil, [3.5, 3.5, 0.6], "slit", rotation=rot, pivot=pupil)]
+
+
+def arm_bones():
+    """Левая рука: сегментное щупальце, шевелится анимацией."""
+    x0, y, z = 14.0, 132.0, -6.0
+    bones = [bone("arm_l", [x0, y, z], "hood", [centered([x0, y, z], [4, 4, 4], "joint")])]
+    parent = "arm_l"
+    x = x0 + 2
+    for s in range(ARM_SEGMENTS):
+        w = 3.2 - s * 0.16
+        name = f"arm_l_seg_{s}"
+        bones.append(bone(name, [x, y, z], parent, [
+            cube([x, y - w / 2, z - w / 2], [ARM_SEG_LEN, w, w], "tentacle"),
+            cube([x, y - w / 2 - 0.3, z - w / 2 - 0.3], [1, w + 0.6, w + 0.6], "joint")]))
+        parent = name
+        x += ARM_SEG_LEN
+    return bones
+
+
+def cage_bones():
+    """Клетка-решётка за корпусом, подвешена к воротнику."""
+    cx, cz, half = 0.0, 24.0, 7.0
+    y0, y1 = 100.0, 114.0
+    bar = 0.7
+    cubes = [centered([cx, y0 + 0.4, cz], [2 * half, 0.8, 2 * half], "cage"),
+             centered([cx, y1 - 0.4, cz], [2 * half, 0.8, 2 * half], "cage"),
+             centered([cx, 116.5, 18], [1.4, 1.4, 12], "cage"),
+             centered([cx, 115, cz], [1.4, 3, 1.4], "cage")]
+    steps = 6
+    for i in range(steps):
+        t = -half + 2 * half * i / (steps - 1)
+        for px, pz in ((t, -half), (t, half), (-half, t), (half, t)):
+            cubes.append(centered([cx + px, (y0 + y1) / 2, cz + pz], [bar, y1 - y0, bar], "cage"))
+    for ry in (107.0,):
+        for pz in (-half, half):
+            cubes.append(centered([cx, ry, cz + pz], [2 * half, bar, bar], "cage"))
+        for px in (-half, half):
+            cubes.append(centered([cx + px, ry, cz], [bar, bar, 2 * half], "cage"))
+    bones = [bone("cage", [cx, 116, cz], "body", cubes)]
+    for s, (sx, sz) in enumerate(((-3.5, -3.5), (3.5, -3.5), (-3.5, 3.5), (3.5, 3.5))):
+        bones.append(bone(f"seat_{s}", [cx + sx, y0 + 1, cz + sz], "cage"))
+    return bones
+
+
 def build_geo():
     # Корпус: воротник, к которому крепятся ноги, и ребристый конус книзу
     body_cubes = (octagon(118, 122, 32, "hull_dark")
@@ -179,10 +236,9 @@ def build_geo():
                   + octagon(101, 105, 14, "hull") + octagon(99, 101, 10, "hull_dark")
                   + octagon(96, 99, 8, "hull") + octagon(93, 96, 4, "hull_dark")
                   + wire_cubes())
-    # Колпак: барабан-голова с иллюминатором и широкая «пагода» сверху
+    # Колпак: барабан-голова с двумя иллюминаторами и широкая «пагода» сверху
     hood_cubes = (octagon(122, 125, 30, "hull_dark") + octagon(125, 138, 28, "hull")
-                  + [centered([0, 131, -14.4], [11, 11, 1], "eye"),
-                     centered([2, 130.5, -15.1], [4, 4, 0.6], "slit")]
+                  + eye(1) + eye(-1)
                   + octagon(138, 140, 52, "brass") + octagon(140, 142, 40, "brass")
                   + octagon(142, 144, 30, "brass_dark") + octagon(144, 146.5, 22, "brass")
                   + octagon(146.5, 149.5, 15, "brass") + octagon(149.5, 153, 10, "brass_dark")
@@ -211,14 +267,9 @@ def build_geo():
         bone("smoke_muzzle_l", [15, 119, -16], "smoke_tube_l"),
         bone("smoke_tube_r", [-15, 119, -6], "body", [centered([-15, 119, -11], [3, 3, 10], "steel")]),
         bone("smoke_muzzle_r", [-15, 119, -16], "smoke_tube_r"),
-        bone("cage", [0, 112, 12], "body",
-             [centered([0, 108, 14], [1.5, 8, 1.5], "cage"), centered([0, 103.5, 18], [12, 1.2, 12], "cage"),
-              centered([0, 92, 18], [12, 1.2, 12], "cage")]
-             + [centered([cx, 97.75, 18 + cz], [1.2, 10.3, 1.2], "cage")
-                for cx in (-5.4, 5.4) for cz in (-5.4, 5.4)]),
     ]
-    for s, (sx, sz) in enumerate(((-2.5, 15.5), (2.5, 15.5), (-2.5, 20.5), (2.5, 20.5))):
-        bones.append(bone(f"seat_{s}", [sx, 93, sz], "cage"))
+    bones += cage_bones()
+    bones += arm_bones()
     for i in range(TENTACLES):
         bones += tentacle_bones(i)
     for i, yaw in enumerate(LEG_YAWS):
@@ -239,6 +290,11 @@ def build_animation():
             tentacle[f"tentacle_{i}_seg_{s}"] = {"rotation": [
                 f"math.sin(query.anim_time * 70 + {phase}) * {amp:.1f}", 0,
                 f"math.cos(query.anim_time * 55 + {phase}) * {amp:.1f}"]}
+    for s in range(ARM_SEGMENTS):
+        tentacle[f"arm_l_seg_{s}"] = {"rotation": [
+            f"math.sin(query.anim_time * 40 + {s * 30}) * 6",
+            f"math.sin(query.anim_time * 50 + {s * 40}) * 10",
+            f"9 + math.sin(query.anim_time * 60 + {s * 35}) * 12"]}
     return {"format_version": "1.8.0", "animations": {
         "animation.tripod.idle": {"loop": True, "animation_length": 8, "bones": tentacle}}}
 
