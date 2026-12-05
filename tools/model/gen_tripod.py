@@ -30,51 +30,102 @@ ROT_Y_SIGN = 1.0
 ARM_SEGMENTS = 10
 ARM_SEG_LEN = 4.5
 
-TEX = 64
-SWATCHES = {
-    "hull": (196, 199, 204), "hull_dark": (112, 116, 122), "brass": (176, 132, 56),
-    "brass_dark": (120, 88, 38), "steel": (74, 78, 86), "joint": (48, 50, 54),
-    "lens": (70, 210, 100), "tentacle": (82, 76, 70), "cage": (66, 66, 70), "slit": (16, 16, 18),
-    "eye": (236, 232, 218), "wire": (40, 38, 36),
+TEX = 256
+SWATCH = 32
+POLY_SIDES = 16
+# Шаг по высоте между перекрывающимися полосами многоугольника: убирает мерцание граней
+STRIP_LIFT = 0.02
+
+MATERIALS = {
+    "hull": (198, 201, 207), "hull_dark": (108, 112, 119), "brass": (186, 140, 60),
+    "brass_dark": (118, 86, 36), "steel": (86, 90, 99), "joint": (54, 56, 61),
+    "tentacle": (92, 84, 76), "cage": (72, 72, 77), "wire": (44, 42, 40),
 }
-SW_POS = {name: ((i % 8) * 8, (i // 8) * 8) for i, name in enumerate(SWATCHES)}
+SHADED = ("side", "band", "top", "bottom", "rod_u", "rod_v")
+DECALS = ("eye_l", "eye_r", "lens")
+
+
+def _layout():
+    names = [f"{m}:{v}" for m in MATERIALS for v in SHADED] + list(DECALS)
+    per_row = TEX // SWATCH
+    return {n: ((i % per_row) * SWATCH, (i // per_row) * SWATCH) for i, n in enumerate(names)}
+
+
+SW_POS = _layout()
+FACE_AXES = {"north": (0, 1, 2), "south": (0, 1, 2), "east": (2, 1, 0), "west": (2, 1, 0),
+             "up": (0, 2, 1), "down": (0, 2, 1)}
 
 
 def r1(v):
     return round(v, 4)
 
 
-def cube(origin, size, sw, rotation=None, pivot=None):
-    u, v = SW_POS[sw]
-    face = {"uv": [u, v], "uv_size": [8, 8]}
-    c = {"origin": [r1(x) for x in origin], "size": [r1(x) for x in size],
-         "uv": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}}
-    if rotation:
+def face_variant(face, size, panel):
+    """Вариант раскраски грани: стенка, верх (и торец цилиндра), низ, цилиндр."""
+    longest = max(range(3), key=lambda i: size[i])
+    others = [size[i] for i in range(3) if i != longest]
+    rod = not panel and size[longest] >= 2.5 * max(others)
+    u_axis, v_axis, normal = FACE_AXES[face]
+    if rod:
+        if normal == longest:
+            return "top"
+        return "rod_v" if u_axis == longest else "rod_u"
+    if face == "up":
+        return "top"
+    if face == "down":
+        return "bottom"
+    return "side"
+
+
+def cube(origin, size, mat, rotation=None, pivot=None, faces=None, panel=False, band=None, decal=None):
+    """Куб с UV на свою область текстуры.
+
+    faces — какие грани рисовать (остальные GeckoLib пропускает);
+    band — (v0, v1) доля высоты общего вертикального градиента для боковых граней;
+    decal — рисунок с прозрачностью на всех гранях (глаз, линза).
+    """
+    uv = {}
+    for f in faces or ("north", "south", "east", "west", "up", "down"):
+        if decal:
+            u, v = SW_POS[decal]
+            uv[f] = {"uv": [u, v], "uv_size": [SWATCH, SWATCH]}
+            continue
+        variant = face_variant(f, size, panel)
+        if band and variant == "side":
+            u, v = SW_POS[f"{mat}:band"]
+            uv[f] = {"uv": [u, r1(v + band[0] * SWATCH)], "uv_size": [SWATCH, r1((band[1] - band[0]) * SWATCH)]}
+        else:
+            u, v = SW_POS[f"{mat}:{variant}"]
+            uv[f] = {"uv": [u, v], "uv_size": [SWATCH, SWATCH]}
+    c = {"origin": [r1(x) for x in origin], "size": [r1(x) for x in size], "uv": uv}
+    if rotation and any(rotation):
         c["rotation"] = [r1(x) for x in rotation]
         c["pivot"] = [r1(x) for x in pivot]
     return c
 
 
-def centered(center, size, sw, **kw):
-    return cube([center[i] - size[i] / 2 for i in range(3)], size, sw, **kw)
+def centered(center, size, mat, **kw):
+    return cube([center[i] - size[i] / 2 for i in range(3)], size, mat, **kw)
 
 
-OCTAGON_FACE = math.tan(math.radians(22.5))
+def polygon(y0, y1, w, mat, band=None, sides=POLY_SIDES, x=0.0, z=0.0):
+    """Правильная призма с sides гранями шириной w между гранями.
 
-
-def octagon(y0, y1, w, sw):
-    """Правильная восьмигранная призма шириной w между гранями.
-
-    Собрана из четырёх полос «грань — противоположная грань»: две по осям
-    и две под 45°. Два квадрата дали бы восьмиконечную звезду.
+    Собрана из sides/2 полос «грань — противоположная грань»: каждая полоса даёт
+    две грани многоугольника. Длинные стороны полос внутри и не рисуются.
     """
+    count = sides // 2
+    narrow = w * math.tan(math.pi / sides)
     cy, h = (y0 + y1) / 2, y1 - y0
-    narrow = w * OCTAGON_FACE
-    center = [0, cy, 0]
-    return [centered(center, [w, h, narrow], sw),
-            centered(center, [narrow, h, w], sw),
-            centered(center, [w, h, narrow], sw, rotation=[0, 45, 0], pivot=center),
-            centered(center, [narrow, h, w], sw, rotation=[0, 45, 0], pivot=center)]
+    center = [x, cy, z]
+    return [centered(center, [w, h + k * STRIP_LIFT, narrow], mat,
+                     rotation=[0, 180.0 / count * k, 0], pivot=center,
+                     faces=("east", "west", "up", "down"), panel=True, band=band)
+            for k in range(count)]
+
+
+def octagon(y0, y1, w, mat):
+    return polygon(y0, y1, w, mat)
 
 
 def bone(name, pivot, parent=None, cubes=(), rotation=None):
@@ -98,10 +149,10 @@ def rod_along(start, end, thickness, sw):
                 rotation=[angle, 0, 0], pivot=start)
 
 
-def ring(center, outer, height, sw):
-    """Кольцо-бандаж сустава: два креста, читается как муфта на тонкой ноге."""
-    return [centered(center, [outer, height, outer], sw),
-            centered(center, [outer, height, outer], sw, rotation=[0, 45, 0], pivot=center)]
+def ring(center, outer, height, mat):
+    """Круглая муфта сустава на тонкой ноге."""
+    return polygon(center[1] - height / 2, center[1] + height / 2, outer, mat, sides=12,
+                   x=center[0], z=center[2])
 
 
 def solve_knee():
@@ -127,16 +178,15 @@ def leg_bones(i, yaw):
     ankle = [0, ANKLE, -REST_FOOT_RADIUS]
     return [
         bone(p, [0, HIP_HEIGHT, 0], "body", rotation=[0, yaw, 0]),
-        bone(f"{p}_hip", hip, p, [centered(hip, [5, 5, 5], "joint"),
-                                  rod_along(hip, knee, LEG_THICKNESS, "steel")]),
+        bone(f"{p}_hip", hip, p, ring(hip, 6, 5, "joint") + [rod_along(hip, knee, LEG_THICKNESS, "steel")]),
         bone(f"vent_{i}_hip", [0, hip[1] + 3, hip[2]], f"{p}_hip"),
         bone(f"{p}_knee", knee, f"{p}_hip", ring(knee, 5, 4, "joint")
              + ring([0, knee[1] - 3.5, knee[2]], 4, 1.5, "brass_dark")),
         bone(f"vent_{i}_knee", [0, knee[1] + 3, knee[2]], f"{p}_knee"),
         bone(f"{p}_shin", knee, f"{p}_knee", [rod_along(knee, ankle, LEG_THICKNESS, "steel")]),
         bone(f"{p}_foot", ankle, f"{p}_shin", ring([0, ANKLE + 2, ankle[2]], 4, 2, "joint")
-             + [centered([0, 2.5, ankle[2]], [6, 5, 6], "hull_dark"),
-                centered([0, 2.5, ankle[2]], [7, 3, 7], "hull_dark")]),
+             + ring([0, 0.5, ankle[2]], 6, 1, "hull_dark") + ring([0, 2.5, ankle[2]], 7.5, 3, "hull_dark")
+             + ring([0, 4.5, ankle[2]], 5.5, 1.2, "hull_dark")),
     ]
 
 
@@ -175,15 +225,18 @@ def wire_cubes():
 
 
 def eye(side):
-    """Глаз-иллюминатор на передне-боковой грани барабана; side = +1 слева, -1 справа."""
+    """Круглый глаз-иллюминатор на передне-боковой грани барабана; side = +1 слева.
+
+    Квадратная пластина с круглым рисунком: прозрачные углы отсекает cutout-рендер.
+    """
     angle = 45.0 * side
     rad = math.radians(angle)
     dx, dz = math.sin(rad), -math.cos(rad)
     rot = [0, -angle * ROT_Y_SIGN, 0]
-    disk = [dx * 14.4, 131, dz * 14.4]
-    pupil = [dx * 15.0 - dz * 1.2 * side, 130.5, dz * 15.0 + dx * 1.2 * side]
-    return [centered(disk, [9, 9, 1], "eye", rotation=rot, pivot=disk),
-            centered(pupil, [3.5, 3.5, 0.6], "slit", rotation=rot, pivot=pupil)]
+    center = [dx * 14.25, 131, dz * 14.25]
+    decal = "eye_l" if side > 0 else "eye_r"
+    return [centered(center, [11, 11, 0.4], "hull", rotation=rot, pivot=center,
+                     faces=("north",), decal=decal)]
 
 
 SHOULDER = (15.0, 130.0, 3.0)
@@ -240,7 +293,7 @@ def heatray_bones():
         centered(cam, [7, 8, 8], "hull_dark"),
         centered([cam[0], cam[1] + 4.5, cam[2]], [3, 2, 3], "joint"),
         centered([cam[0], cam[1] - 0.5, cam[2] - 5.5], [5, 5, 3], "steel"),
-        centered([cam[0], cam[1] - 0.5, cam[2] - 7.3], [3.6, 3.6, 0.6], "lens")]))
+        centered([cam[0], cam[1] - 0.5, cam[2] - 7.2], [4.4, 4.4, 0.4], "hull", faces=("north",), decal="lens")]))
     bones.append(bone("muzzle", [cam[0], cam[1] - 0.5, cam[2] - 7.6], "heatray_camera"))
     return bones
 
@@ -271,23 +324,36 @@ def cage_bones():
 
 
 def build_geo():
-    # Корпус: воротник, к которому крепятся ноги, и ребристый конус книзу
-    body_cubes = (octagon(118, 122, 32, "hull_dark")
-                  + octagon(114, 118, 26, "hull") + octagon(111, 114, 22, "hull_dark")
-                  + octagon(107, 111, 20, "hull") + octagon(105, 107, 16, "hull_dark")
-                  + octagon(101, 105, 14, "hull") + octagon(99, 101, 10, "hull_dark")
-                  + octagon(96, 99, 8, "hull") + octagon(93, 96, 4, "hull_dark")
-                  + wire_cubes())
-    # Колпак: барабан-голова с двумя иллюминаторами и широкая «пагода» сверху
-    hood_cubes = (octagon(122, 125, 30, "hull_dark") + octagon(125, 138, 28, "hull")
-                  + eye(1) + eye(-1)
-                  + octagon(138, 140, 52, "brass") + octagon(140, 142, 40, "brass")
-                  + octagon(142, 144, 30, "brass_dark") + octagon(144, 146.5, 22, "brass")
-                  + octagon(146.5, 149.5, 15, "brass") + octagon(149.5, 153, 10, "brass_dark")
-                  + octagon(153, 157, 6, "brass") + octagon(157, 161, 3, "brass")
-                  + [centered([0, 162.5, 0], [4, 4, 4], "joint"),
-                     centered([0, 167, 0], [0.8, 6, 0.8], "wire"),
-                     centered([0, 170.5, 0], [1.6, 1.6, 1.6], "joint")])
+    # Корпус: воротник, к которому крепятся ноги, и плавный ребристый конус книзу
+    body_cubes = polygon(118, 122, 32, "hull_dark") + polygon(122, 124, 30, "joint")
+    cone_top, cone_bottom = 118.0, 93.0
+    layers = int(cone_top - cone_bottom)
+    for i in range(layers):
+        y1 = cone_top - i
+        t = (y1 - 0.5 - cone_bottom) / (cone_top - cone_bottom)
+        w = 4 + 22 * t ** 0.75
+        band = (i / layers, (i + 1) / layers)
+        if i % 4 == 3:
+            body_cubes += polygon(y1 - 1, y1, w + 1.6, "hull_dark", band=band)
+        else:
+            body_cubes += polygon(y1 - 1, y1, w, "hull", band=band)
+    body_cubes += wire_cubes()
+
+    # Колпак: барабан-голова с двумя глазами и вогнутая «пагода» сверху
+    hood_cubes = (polygon(124, 125.5, 30, "hull_dark") + polygon(125.5, 136.5, 28, "hull", band=(0.1, 0.9))
+                  + polygon(136.5, 138, 29, "hull_dark") + eye(1) + eye(-1)
+                  + polygon(137.5, 138.7, 53, "brass_dark"))
+    hat_bottom, hat_top = 138.7, 161.0
+    layers = int(hat_top - hat_bottom)
+    for i in range(layers):
+        y0 = hat_bottom + i
+        t = (i + 0.5) / layers
+        w = 3 + 49 * (1 - t) ** 2.4
+        band = (1 - (i + 1) / layers, 1 - i / layers)
+        hood_cubes += polygon(y0, y0 + 1, w, "brass", band=band)
+    hood_cubes += [centered([0, 162.5, 0], [4, 4, 4], "joint"),
+                   centered([0, 167, 0], [0.8, 6, 0.8], "wire"),
+                   centered([0, 170.5, 0], [1.6, 1.6, 1.6], "joint")]
     bones = [
         bone("root", [0, 0, 0]),
         bone("body", [0, HIP_HEIGHT, 0], "root", body_cubes),
@@ -335,19 +401,99 @@ def build_animation():
         "animation.tripod.idle": {"loop": True, "animation_length": 8, "bones": tentacle}}}
 
 
+def _smooth(e0, e1, x):
+    t = min(1.0, max(0.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+def _noise(x, y, seed):
+    h = (x * 374761393 + y * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0 - 0.5
+
+
+def _cylinder(x):
+    """Светотень цилиндра поперёк: тёмные края, блик чуть левее центра."""
+    return 0.52 + 0.55 * math.sin(math.pi * x) ** 0.7 + 0.2 * math.exp(-((x - 0.33) / 0.07) ** 2)
+
+
+def shade(mat, variant, u, v):
+    bevel_d = min(u, 1 - u, v, 1 - v)
+    bevel = 0.78 + 0.22 * _smooth(0.0, 0.14, bevel_d)
+    metal = mat in ("hull", "brass", "hull_dark", "brass_dark")
+    if variant == "side":
+        s = (1.10 - 0.30 * v) * bevel
+        if metal:
+            s += 0.10 * math.exp(-((v - 0.28) / 0.09) ** 2)
+    elif variant == "band":
+        s = 1.12 - 0.42 * v + (0.08 * math.exp(-((v - 0.25) / 0.1) ** 2) if metal else 0)
+    elif variant == "top":
+        r = math.hypot(u - 0.5, v - 0.5) * 2
+        s = (1.18 - 0.12 * r) * bevel
+    elif variant == "bottom":
+        r = math.hypot(u - 0.5, v - 0.5) * 2
+        s = (0.66 + 0.08 * (1 - r)) * bevel
+    else:
+        across, along = (u, v) if variant == "rod_u" else (v, u)
+        s = _cylinder(across)
+        if mat == "tentacle":
+            s *= 0.78 + 0.22 * abs(math.sin(math.pi * along * 3))
+        if mat in ("steel", "joint"):
+            s *= 0.94 + 0.06 * math.sin(along * 40)
+    return s
+
+
+def rivets(u, v):
+    """Ряд заклёпок по латунным стенкам."""
+    if abs(v - 0.18) > 0.07:
+        return 1.0
+    du = (u * 5) % 1 - 0.5
+    r = math.hypot(du / 5, v - 0.18)
+    if r < 0.035:
+        return 1.25 if du < 0 and v < 0.18 else 0.7
+    return 1.0
+
+
+def paint_decal(name, u, v):
+    """Круглые глаз и линза; вне круга прозрачно (рендер GeckoLib — cutout)."""
+    r = math.hypot(u - 0.5, v - 0.5) * 2
+    if r > 1.0:
+        return (0, 0, 0, 0)
+    if name == "lens":
+        g = 1 - r
+        return (int(40 + 170 * g ** 1.5), int(150 + 105 * g), int(70 + 150 * g ** 1.5), 255)
+    if r > 0.86:
+        k = 0.42 + 0.2 * _smooth(1.0, 0.86, r)
+        return (int(110 * k * 1.4), int(112 * k * 1.4), int(118 * k * 1.4), 255)
+    side = 1 if name == "eye_l" else -1
+    pu, pv = 0.5 + 0.17 * side, 0.54
+    pr = math.hypot(u - pu, v - pv) * 2
+    if pr < 0.34:
+        if math.hypot(u - pu + 0.06, v - pv + 0.07) * 2 < 0.09:
+            return (235, 235, 230, 255)
+        k = 0.06 + 0.05 * pr
+        return (int(255 * k), int(255 * k), int(258 * k), 255)
+    s = 1.02 - 0.22 * r ** 2 - 0.1 * _smooth(0.2, 0.9, math.hypot(u - 0.42, v - 0.38) * 2)
+    return (int(min(255, 238 * s)), int(min(255, 234 * s)), int(min(255, 220 * s)), 255)
+
+
 def build_texture():
-    rows = []
-    for y in range(TEX):
-        row = bytearray([0])
-        for x in range(TEX):
-            color = (0, 0, 0, 0)
-            for name, (u, v) in SW_POS.items():
-                if u <= x < u + 8 and v <= y < v + 8:
-                    r, g, b = SWATCHES[name]
-                    shade = -10 if (x * 3 + y * 5) % 7 == 0 else 0
-                    color = (max(r + shade, 0), max(g + shade, 0), max(b + shade, 0), 255)
-            row += bytes(color)
-        rows.append(bytes(row))
+    pixels = [[(0, 0, 0, 0)] * TEX for _ in range(TEX)]
+    for name, (x0, y0) in SW_POS.items():
+        mat, _, variant = name.partition(":")
+        for py in range(SWATCH):
+            for px in range(SWATCH):
+                u, v = (px + 0.5) / SWATCH, (py + 0.5) / SWATCH
+                if not variant:
+                    pixels[y0 + py][x0 + px] = paint_decal(mat, u, v)
+                    continue
+                s = shade(mat, variant, u, v)
+                if mat in ("brass", "brass_dark") and variant == "side":
+                    s *= rivets(u, v)
+                s *= 1 + 0.05 * _noise(x0 + px, y0 + py, 7)
+                r, g, b = MATERIALS[mat]
+                pixels[y0 + py][x0 + px] = (min(255, int(r * s)), min(255, int(g * s)), min(255, int(b * s)), 255)
+    rows = [bytes([0]) + b"".join(bytes(p) for p in row) for row in pixels]
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
