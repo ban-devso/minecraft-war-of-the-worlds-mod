@@ -16,6 +16,8 @@ public final class RedWeed {
     /** На суше трава приживается не дальше стольких блоков от воды. */
     private static final int WATER_REACH = 5;
     private static final int SPREAD = 2;
+    private static final int WATER_SEARCH = 6;
+    private static final int WATER_SEARCH_TRIES = 6;
 
     private RedWeed() {
     }
@@ -25,9 +27,31 @@ public final class RedWeed {
         for (int i = 0; i < attempts; i++) {
             int x = centre.getX() + random.nextInt(radius * 2 + 1) - radius;
             int z = centre.getZ() + random.nextInt(radius * 2 + 1) - radius;
-            BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
-            tryGrow(level, top);
+            BlockPos water = findWater(level, x, z, random);
+            if (water != null) {
+                tryGrow(level, water.above());
+            }
         }
+    }
+
+    /** Ближайшая к точке поверхность воды (или берег рядом с ней) в квадрате ±6 блоков. */
+    private static BlockPos findWater(ServerLevel level, int x, int z, RandomSource random) {
+        for (int i = 0; i < WATER_SEARCH_TRIES; i++) {
+            int dx = random.nextInt(WATER_SEARCH * 2 + 1) - WATER_SEARCH;
+            int dz = random.nextInt(WATER_SEARCH * 2 + 1) - WATER_SEARCH;
+            BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    new BlockPos(x + dx, 0, z + dz)).below();
+            if (level.getFluidState(top).is(FluidTags.WATER)) {
+                // Поверхность воды или соседний берег — трава держится воды
+                return random.nextBoolean() ? top : shore(level, top, random);
+            }
+        }
+        return null;
+    }
+
+    private static BlockPos shore(ServerLevel level, BlockPos water, RandomSource random) {
+        BlockPos side = water.offset(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
+        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, side).below();
     }
 
     /** Случайный тик травы: побег на соседнюю клетку. */

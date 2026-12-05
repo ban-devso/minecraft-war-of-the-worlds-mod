@@ -91,7 +91,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final double LIMP_CROUCH = TripodGeometry.EYE_HEIGHT - 15.0;
     private static final double LIMP_SPEED = 0.55;
     private static final int RED_WEED_INTERVAL = 100;
-    private static final int RED_WEED_ATTEMPTS = 4;
+    private static final int RED_WEED_ATTEMPTS = 8;
     /** Чем придавливает рухнувший колпак и где: полоса вдоль направления падения. */
     private static final float CRUSH_DAMAGE = 40.0f;
     private static final double STOMP_RADIUS = 2.5;
