@@ -110,13 +110,13 @@ root
 
 - [x] Развернуть MDK 1.21.1 ModDevGradle, modid `wotw`, имя «War of the Worlds», Parchment, пакет `ru.ban.wotw`
 - [x] Подключить GeckoLib (`geckolib_version` в `gradle.properties`, репозиторий Cloudsmith в `build.gradle`, зависимость в `neoforge.mods.toml`)
-- [ ] Первый `./gradlew build`. Если `geckolib_version=4.9.2` не резолвится, взять последнюю 4.x для `geckolib-neoforge-1.21.1` и поправить диапазон в `neoforge.mods.toml`
-- [ ] Удалить из `WotwMod`, `WotwConfig` и `en_us.json` примеры шаблона (`example_block`, `example_item`, `example_tab`, `magicNumber` и т. п.)
-- [ ] `WotwMod` и DeferredRegister: сущности, предметы, блоки, звуки, частицы, вкладка креатива
-- [ ] `WotwConfig` и `WotwClientConfig` со всеми флагами из плана (пока заглушки)
-- [ ] Каркас datagen (ru_ru, en_us)
-- [ ] `TripodEntity` (GeoEntity) с заглушкой-моделью из кубов, яйцо призыва
-- [ ] Проверить `runClient` и `runServer`
+- [x] Первый `./gradlew build`. Если `geckolib_version=4.9.2` не резолвится, взять последнюю 4.x для `geckolib-neoforge-1.21.1` и поправить диапазон в `neoforge.mods.toml`
+- [x] Удалить из `WotwMod`, `WotwConfig` и `en_us.json` примеры шаблона (`example_block`, `example_item`, `example_tab`, `magicNumber` и т. п.)
+- [x] `WotwMod` и DeferredRegister: сущности, предметы, блоки, звуки, частицы, вкладка креатива
+- [x] `WotwConfig` и `WotwClientConfig` со всеми флагами из плана (пока заглушки)
+- [x] Каркас datagen (ru_ru, en_us)
+- [x] `TripodEntity` (GeoEntity) с заглушкой-моделью из кубов, яйцо призыва
+- [x] Проверить `runClient` и `runServer`
 
 ## Решения
 
@@ -125,3 +125,9 @@ root
 - Реки и мелководье проходит вброд.
 - Звуки: CC0 + обработка.
 - Сборщик и летающая машина — после 1.0.
+- M0: GeckoLib 4.9.2 резолвится, диапазон `[4.9,5)` оставлен.
+- M0: регистры — отдельные классы `WotwBlocks`, `WotwItems`, `WotwEntities`, `WotwSounds`, `WotwParticles`, `WotwCreativeTabs` в корневом пакете, каждый со своим `register(IEventBus)`. Пустые регистры заведены заранее.
+- M0: `WotwConfig` и `WotwClientConfig` лежат в `ru.ban.wotw.config`. Ключи конфигов уникальны между обоими файлами: экран настроек ищет перевод по `wotw.configuration.<ключ>`.
+- M0: обе локали заданы одной таблицей в `WotwLanguageProvider`. Вывод datagen (`src/generated`) коммитится, `.cache` — нет.
+- M0: заглушка `tripod.geo.json` собрана из кубов вне Blockbench, кости — подмножество контракта (root, body, hood, pilot_seat, цепочка heatray, leg_<i>_hip/knee/shin/foot). На M1 заменяется моделью по Корреа.
+- M0: основной bbox триножника 2×4, `getBoundingBoxForCulling` расширен до 30 блоков в высоту, рендер до 256 блоков.
