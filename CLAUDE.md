@@ -106,17 +106,17 @@ root
 
 После 1.0: машина-сборщик, летающая машина, источник энергии для луча.
 
-## Текущий этап: M0
+## Текущий этап: M1
 
-- [x] Развернуть MDK 1.21.1 ModDevGradle, modid `wotw`, имя «War of the Worlds», Parchment, пакет `ru.ban.wotw`
-- [x] Подключить GeckoLib (`geckolib_version` в `gradle.properties`, репозиторий Cloudsmith в `build.gradle`, зависимость в `neoforge.mods.toml`)
-- [x] Первый `./gradlew build`. Если `geckolib_version=4.9.2` не резолвится, взять последнюю 4.x для `geckolib-neoforge-1.21.1` и поправить диапазон в `neoforge.mods.toml`
-- [x] Удалить из `WotwMod`, `WotwConfig` и `en_us.json` примеры шаблона (`example_block`, `example_item`, `example_tab`, `magicNumber` и т. п.)
-- [x] `WotwMod` и DeferredRegister: сущности, предметы, блоки, звуки, частицы, вкладка креатива
-- [x] `WotwConfig` и `WotwClientConfig` со всеми флагами из плана (пока заглушки)
-- [x] Каркас datagen (ru_ru, en_us)
-- [x] `TripodEntity` (GeoEntity) с заглушкой-моделью из кубов, яйцо призыва
-- [x] Проверить `runClient` и `runServer`
+M0 закрыт (ветка `m0-skeleton`). Работа идёт в `m1-walking`.
+
+- [x] Модель по Корреа с полным контрактом костей (`tools/model/gen_tripod.py` → geo.json, исходник `models/tripod.bbmodel`)
+- [x] IK ног в `TripodModel#setCustomAnimations`, крен корпуса к переставляемой ноге
+- [x] Трёхтактная походка `TripodLegs`, синхронизация стоп через `SynchedEntityData`
+- [x] `StrideNavigation` (A* по карте высот), `StrideWanderGoal` для патруля
+- [x] Хитбоксы `TripodPart`: колпак, корпус, бедро, колено, голень, множители урона
+- [x] Рендер на дистанции: `getBoundingBoxForCulling`, `shouldRenderAtSqrDistance`, трекинг 16 чанков
+- [ ] Проверка в `runClient`: проходит холмы и реки без застреваний
 
 ## Решения
 
@@ -131,3 +131,9 @@ root
 - M0: обе локали заданы одной таблицей в `WotwLanguageProvider`. Вывод datagen (`src/generated`) коммитится, `.cache` — нет.
 - M0: заглушка `tripod.geo.json` собрана из кубов вне Blockbench, кости — подмножество контракта (root, body, hood, pilot_seat, цепочка heatray, leg_<i>_hip/knee/shin/foot). На M1 заменяется моделью по Корреа.
 - M0: основной bbox триножника 2×4, `getBoundingBoxForCulling` расширен до 30 блоков в высоту, рендер до 256 блоков.
+- M1: модель генерируется скриптом `tools/model/gen_tripod.py` (кинематика ног задана там же), затем открывается в Blockbench и сохраняется как `models/tripod.bbmodel`. Константы ног продублированы в `TripodGeometry` — менять только вместе, тест `LegIkTest` ловит расхождение.
+- M1: стопы хранятся как точки опоры на земле, лодыжка выше на `ANKLE`. Сервер ставит сущность по средней высоте опор с ограничением по длине ног; `noPhysics`, гравитации нет, `travel` пустой.
+- M1: позиция приходит каждый тик, `lerpTo` с одним шагом — иначе корпус отстаёт от стоп.
+- M1: IK — повороты как переход от плоскости ноги в покое к целевой (без закрутки), углы раскладываются в порядок GeckoLib Z·Y·X. Пространство модели GeckoLib: X опорных точек инвертирован, сущность повёрнута на 180−yaw.
+- M1: хитбоксы ног — цепочки AABB (3 на бедро, 1 колено, 4 на голень). Урон по ногам копится в `TripodDamage` и пока ни на что не влияет (M3).
+- M1: unit-тесты через `neoForge.unitTest`; путь к проекту передаётся свойством `wotw.projectDir`.
