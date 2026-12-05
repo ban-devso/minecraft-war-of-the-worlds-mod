@@ -37,8 +37,9 @@ public class CylinderEntity extends Entity {
     public static final double RADIUS = 4.0;
     public static final double LENGTH = 12.0;
     private static final int FALL_TICKS = 120;
-    private static final double FALL_HEIGHT = 260.0;
-    private static final double FALL_RUN = 220.0;
+    private static final double FALL_HEIGHT = 220.0;
+    /** Разбег по горизонтали: старт должен быть в тикающих чанках у игрока, иначе цилиндр замрёт. */
+    private static final double FALL_RUN = 90.0;
     private static final float REST_PITCH = 25.0f;
     private static final DustParticleOptions GREEN_TRAIL = new DustParticleOptions(new Vector3f(0.4f, 1.0f, 0.5f), 4.0f);
 
