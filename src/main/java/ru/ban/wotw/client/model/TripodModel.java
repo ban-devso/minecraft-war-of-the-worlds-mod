@@ -147,11 +147,14 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
     }
 
     /**
-     * Ноги сбитой машины ложатся на землю: направление ноги в мире прижимается
-     * к земле (вертикальная составляющая почти убирается), колено слегка согнуто.
+     * Ноги сбитой машины ложатся на землю: колено выпрямляется, нога идёт от бедра
+     * вниз к земле — с верхнего бока упавшего корпуса она больше не торчит аркой.
      */
     private void layLegs(TripodEntity tripod, float fall, Matrix4f bodyFrame) {
         float yaw = tripod.yBodyRot;
+        Vec3 dir = tripod.fallDirection();
+        Vec3 pivotRel = tripod.fallPivot(Vec3.ZERO);
+        double legLength = TripodGeometry.THIGH + TripodGeometry.SHIN;
         for (int leg = 0; leg < TripodGeometry.LEGS; leg++) {
             GeoBone legBone = bone("leg_" + leg);
             GeoBone hip = bone("leg_" + leg + "_hip");
@@ -161,22 +164,31 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
                 continue;
             }
             Matrix4f legFrame = new Matrix4f(bodyFrame).mul(local(legBone));
-            Vector3f rest = legFrame.transformDirection(pivot(foot).sub(pivot(hip)));
-            Vec3 restWorld = TripodFall.apply(
-                    TripodGeometry.modelToWorld(rest.x, rest.y, rest.z, yaw), Vec3.ZERO, tripod.fallDirection(), fall);
-            Vec3 flat = new Vec3(restWorld.x, -LEG_DIP * restWorld.length(), restWorld.z);
-            Vec3 back = TripodGeometry.worldToModel(
-                    TripodFall.unrotate(flat, tripod.fallDirection(), fall).x,
-                    TripodFall.unrotate(flat, tripod.fallDirection(), fall).y,
-                    TripodFall.unrotate(flat, tripod.fallDirection(), fall).z, yaw);
+            Vector3f thighLocal = pivot(knee).sub(pivot(hip));
+            Vector3f shinLocal = pivot(foot).sub(pivot(knee));
+            // Высота бедра над землёй у лежащей машины
+            Vector3f hipModel = legFrame.transformPosition(pivot(hip), new Vector3f());
+            Vec3 hipRel = TripodGeometry.modelToWorld(hipModel.x, hipModel.y, hipModel.z, yaw)
+                    .scale(TripodGeometry.MODEL_SCALE);
+            double height = TripodFall.apply(hipRel, pivotRel, dir, fall).y - pivotRel.y;
+            double drop = Mth.clamp(height / legLength, 0.0, 0.95);
+
+            Vector3f rest = legFrame.transformDirection(new Vector3f(thighLocal).add(shinLocal));
+            Vec3 restWorld = TripodFall.apply(TripodGeometry.modelToWorld(rest.x, rest.y, rest.z, yaw), Vec3.ZERO,
+                    dir, fall);
+            Vec3 horizontal = new Vec3(restWorld.x, 0.0, restWorld.z);
+            horizontal = horizontal.lengthSqr() < 1.0e-6 ? new Vec3(1.0, 0.0, 0.0) : horizontal.normalize();
+            double dip = Math.max(drop, -LEG_DIP);
+            Vec3 flat = horizontal.scale(Math.sqrt(1.0 - dip * dip)).add(0.0, -dip, 0.0);
+            Vec3 unrotated = TripodFall.unrotate(flat, dir, fall);
+            Vec3 back = TripodGeometry.worldToModel(unrotated.x, unrotated.y, unrotated.z, yaw);
             Vector3f wanted = new Matrix4f(legFrame).invert().transformDirection(
                     new Vector3f((float) back.x, (float) back.y, (float) back.z));
-            Vector3f restLocal = pivot(foot).sub(pivot(hip));
-            Quaternionf lay = new Quaternionf().rotationTo(restLocal.normalize(), wanted.normalize());
+            Quaternionf lay = new Quaternionf().rotationTo(new Vector3f(thighLocal).normalize(), wanted.normalize());
+            Quaternionf straighten = new Quaternionf().rotationTo(new Vector3f(shinLocal).normalize(),
+                    new Vector3f(thighLocal).normalize());
             setRotation(hip, LegIk.toEulerZyx(new Quaternionf().slerp(lay, fall), new Vector3f()));
-            knee.setRotX(0.0f);
-            knee.setRotY(0.0f);
-            knee.setRotZ(0.0f);
+            setRotation(knee, LegIk.toEulerZyx(new Quaternionf().slerp(straighten, fall), new Vector3f()));
             foot.setRotX(0.0f);
             foot.setRotY(0.0f);
             foot.setRotZ(0.0f);

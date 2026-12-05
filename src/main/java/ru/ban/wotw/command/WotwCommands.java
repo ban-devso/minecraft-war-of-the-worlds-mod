@@ -104,7 +104,7 @@ public final class WotwCommands {
             TripodTerrain.Surface ground = TripodTerrain.sample(t.level(), t.getX(), t.getZ());
             report(ctx.getSource(), String.format(
                     "tripod #%d target=%s grab=%s cage=%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f legs=%s downed=%s lifeless=%s"
-                            + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s",
+                            + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s fall=%.2f %.2f",
                     t.getId(), t.getTarget() == null ? "-"
                             : t.getTarget().getType().toShortString() + "#" + t.getTarget().getId(),
                     t.grab().phase(), t.getPassengers().size(),
@@ -115,7 +115,8 @@ public final class WotwCommands {
                     ground == null ? "?" : String.format("%.1f", t.getY() + TripodGeometry.BODY_BOTTOM - ground.ground()),
                     t.legStretch(), t.legSpeedFactor(),
                     t.stride().nextWaypoint() == null ? "-" : String.format("%.0f %.0f",
-                            t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
+                            t.stride().nextWaypoint().x, t.stride().nextWaypoint().z),
+                    t.fallDirection().x, t.fallDirection().z));
         }
         return tripods.size();
     }

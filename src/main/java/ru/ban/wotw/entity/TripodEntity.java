@@ -106,6 +106,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final long SICK_TICKS = 12000L;
     /** Метка тех, кем уже кормились марсиане: машины их больше не ловят. */
     public static final String FED_TAG = "wotw_fed";
+    /** Наклон лежащей ноги к земле, если бедро у самой земли (как LEG_DIP модели). */
+    private static final double LAID_LEG_DIP = 0.07;
     private static final double FEED_DISTANCE = 14.0;
     private static final int FEED_EFFECT_TICKS = 400;
     private static final int RED_WEED_ATTEMPTS = 8;
@@ -865,6 +867,33 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             Vec3 dir = fallDirection();
             for (TripodPart part : parts) {
                 part.moveCenterTo(TripodFall.apply(part.getBoundingBox().getCenter(), fallPivot(base), dir, progress));
+            }
+            layLegParts(base, yaw, dir, progress);
+        }
+    }
+
+    /**
+     * Хитбоксы ног лежащей машины — по той же укладке, что рисует клиент
+     * ({@code TripodModel#layLegs}): прямая нога от бедра вниз к земле. Иначе
+     * твёрдые части висели бы в воздухе невидимыми стенами.
+     */
+    private void layLegParts(Vec3 base, float yaw, Vec3 dir, float progress) {
+        Vec3 pivot = fallPivot(base);
+        double length = TripodGeometry.THIGH + TripodGeometry.SHIN;
+        int count = THIGH_PARTS + 1 + SHIN_PARTS;
+        for (int leg = 0; leg < TripodGeometry.LEGS; leg++) {
+            Vec3 hipRest = TripodGeometry.hip(base, leg, yaw);
+            Vec3 hip = TripodFall.apply(hipRest, pivot, dir, progress);
+            Vec3 restDir = TripodFall.apply(TripodGeometry.restFoot(base, leg, yaw).subtract(hipRest), Vec3.ZERO, dir,
+                    progress);
+            Vec3 horizontal = new Vec3(restDir.x, 0.0, restDir.z);
+            horizontal = horizontal.lengthSqr() < 1.0e-6 ? TripodGeometry.legDirection(leg, yaw) : horizontal.normalize();
+            double drop = Mth.clamp((hip.y - pivot.y) / length, LAID_LEG_DIP, 0.95);
+            Vec3 end = hip.add(horizontal.scale(length * Math.sqrt(1.0 - drop * drop))).add(0.0, -drop * length, 0.0);
+            TripodPart[] list = legParts[leg];
+            for (int i = 0; i < count; i++) {
+                Vec3 laid = hip.lerp(end, (i + 0.5) / count);
+                list[i].moveCenterTo(list[i].getBoundingBox().getCenter().lerp(laid, progress));
             }
         }
     }
