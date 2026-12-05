@@ -33,7 +33,7 @@ public final class WotwItems {
 
     public static final DeferredItem<DeferredSpawnEggItem> MARTIAN_SPAWN_EGG = ITEMS.registerItem(
             "martian_spawn_egg",
-            props -> new DeferredSpawnEggItem(WotwEntities.MARTIAN, 0x76706A, 0x2A201C, props),
+            props -> new DeferredSpawnEggItem(WotwEntities.MARTIAN, 0x9EAAAC, 0x24202E, props),
             new Item.Properties());
 
     public static final DeferredItem<BlockItem> BLACK_POWDER = ITEMS.registerSimpleBlockItem(WotwBlocks.BLACK_POWDER);

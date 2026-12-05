@@ -17,7 +17,7 @@ sleep 6; cyl; r "tp Dev 20 -52 20 facing 0 -58 0"; sleep 1.5; shot crater
 r "wotw debug skipcylinder"; sleep 2; cyl; shot unscrew1; sleep 6; shot unscrew2; cyl
 r "wotw debug skipcylinder"; sleep 3; cyl; shot open
 echo "марсиан: $(q 'execute if entity @e[type=wotw:martian]' | grep -oE 'Count: [0-9]+|passed')"
-r "tp Dev 6 -57 6 facing 0 -60 0"; sleep 2; shot martians
+r "tp Dev 12 -55 12 facing 0 -60 0"; sleep 2; shot martians
 r "wotw debug skipcylinder"; sleep 2; cyl; q "wotw debug tripods" | grep -oE 'tripod #[0-9]+|pos=[^ ]+ [^ ]+ [^ ]+'
 r "tp Dev 30 -45 30 facing 0 -45 0"; sleep 4; shot emerged
 echo "марсиан после сборки: $(q 'execute if entity @e[type=wotw:martian]' | grep -oE 'Count: [0-9]+|passed|failed')"

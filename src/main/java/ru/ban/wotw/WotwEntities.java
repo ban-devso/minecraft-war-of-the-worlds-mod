@@ -62,8 +62,9 @@ public final class WotwEntities {
 
     public static final DeferredHolder<EntityType<?>, EntityType<MartianEntity>> MARTIAN =
             ENTITIES.register("martian", () -> EntityType.Builder
-                    .of(MartianEntity::new, MobCategory.MONSTER)
-                    .sized(1.6f, 1.4f)
+                    .of(MartianEntity::new, MobCategory.CREATURE)
+                    .sized(0.7f, 2.4f)
+                    .eyeHeight(2.2f)
                     .clientTrackingRange(10)
                     .build(WotwMod.id("martian").toString()));
 

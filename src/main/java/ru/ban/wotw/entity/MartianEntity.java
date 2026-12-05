@@ -13,6 +13,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
@@ -20,8 +21,9 @@ import net.minecraft.world.level.Level;
 import ru.ban.wotw.config.WotwConfig;
 
 /**
- * Марсианин. На Земле тяжёл и медлителен (по роману едва ворочается и тяжело дышит),
- * держится у своего цилиндра и собирает машину. Сам не нападает: беззащитен вне машины.
+ * Марсианин: высокий тонкий гуманоид, держится у своего цилиндра и собирает машину.
+ * Сам не нападает, подошедших разглядывает и машет им; раненый убегает.
+ * Не исчезает вдали от игрока: его гибель срывает вторжение.
  */
 public class MartianEntity extends PathfinderMob {
     private static final int HOME_RADIUS = 7;
@@ -33,12 +35,18 @@ public class MartianEntity extends PathfinderMob {
 
     public MartianEntity(EntityType<? extends MartianEntity> type, Level level) {
         super(type, level);
+        setPersistenceRequired();
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distanceSqr) {
+        return false;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 24.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.12)
+                .add(Attributes.MOVEMENT_SPEED, 0.2)
                 .add(Attributes.FOLLOW_RANGE, 16.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.6);
     }
@@ -46,8 +54,9 @@ public class MartianEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new PanicGoal(this, 1.6));
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8));
-        goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12.0f));
+        goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 10.0f, 0.6f));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
     }
 
@@ -79,22 +88,22 @@ public class MartianEntity extends PathfinderMob {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return SoundEvents.SNIFFER_IDLE;
+        return SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM;
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.SLIME_HURT;
+        return SoundEvents.ALLAY_HURT;
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.SLIME_DEATH;
+        return SoundEvents.ALLAY_DEATH;
     }
 
     @Override
     public float getVoicePitch() {
-        return 0.5f + random.nextFloat() * 0.15f;
+        return 0.55f + random.nextFloat() * 0.15f;
     }
 
     @Override
