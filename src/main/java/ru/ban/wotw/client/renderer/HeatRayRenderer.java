@@ -39,10 +39,10 @@ final class HeatRayRenderer {
     private static final float[] GLOW = {1.0f, 0.55f, 0.2f};
     private static final float[] CHARGE = {0.45f, 1.0f, 0.5f};
 
-    private static final float CORE_WIDTH = 0.35f;
-    private static final float GLOW_WIDTH = 1.6f;
+    private static final float CORE_WIDTH = 0.55f;
+    private static final float GLOW_WIDTH = 2.6f;
     /** Половина ширины ядра в радианах угла зрения, ниже которой луч не сужается. */
-    private static final double MIN_ANGULAR_HALF_WIDTH = 0.006;
+    private static final double MIN_ANGULAR_HALF_WIDTH = 0.012;
     private static final float GHOST_ALPHA = 0.55f;
     private static final float VISIBLE_ALPHA = 1.0f;
     /** За столько тиков луч дотягивается от дула до цели. */
@@ -89,7 +89,7 @@ final class HeatRayRenderer {
         float extend = Mth.clamp(age / EXTEND_TICKS, 0.0f, 1.0f);
         Vec3 tip = muzzle.lerp(end, extend * extend * (3.0f - 2.0f * extend));
         float flicker = 0.8f + 0.12f * Mth.sin(time * 5.3f) + 0.08f * Mth.sin(time * 13.7f);
-        ribbon(buffer, pose, muzzle, tip, eye, GLOW_WIDTH, GLOW, 0.35f * strength * flicker, time);
+        ribbon(buffer, pose, muzzle, tip, eye, GLOW_WIDTH, GLOW, 0.5f * strength * flicker, time);
         ribbon(buffer, pose, muzzle, tip, eye, CORE_WIDTH, CORE, strength * flicker, time);
         disc(buffer, pose, muzzle, eye, MUZZLE_FLARE * flicker, CHARGE, 0.8f * flicker);
         if (extend >= 1.0f) {
