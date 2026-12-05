@@ -147,6 +147,27 @@ class LegIkTest {
         }
     }
 
+    @Test
+    void tentacleReachesTarget() {
+        bones().forEach(b -> b.rot.set(initialRot(b)));
+        for (int t = 0; t < 6; t++) {
+            Vector3f[] pivots = new Vector3f[8];
+            for (int s = 0; s < 8; s++) {
+                pivots[s] = BONES.get("tentacle_" + t + "_seg_" + s).pivot;
+            }
+            Matrix4f rootFrame = frame("tentacle_" + t);
+            Vector3f endLocal = new Vector3f(pivots[0]).sub(0.0f, 4.0f, 0.0f);
+            Vector3f root = world("tentacle_" + t);
+            for (Vector3f offset : new Vector3f[] {new Vector3f(1.5f, -1.5f, 0.0f), new Vector3f(-1.0f, -2.0f, 1.0f),
+                    new Vector3f(0.5f, -2.6f, -0.8f), new Vector3f(2.0f, -0.5f, 1.0f)}) {
+                Vector3f target = new Vector3f(root).add(offset);
+                Quaternionf[] rot = TentacleIk.solve(rootFrame, pivots, endLocal, target);
+                float miss = TentacleIk.end(rootFrame, pivots, endLocal, rot).distance(target);
+                assertTrue(miss < 0.05f, "щупальце " + t + " к " + offset + ": промах " + miss);
+            }
+        }
+    }
+
     private static void solve(int leg, Vector3f target) {
         Matrix4f legFrame = frame("leg_" + leg);
         Vector3f hipRot = new Vector3f();

@@ -14,6 +14,8 @@ public final class TripodDamage {
 
     public enum Zone {
         HOOD(3.0f, false),
+        /** Удар по щупальцу не ранит машину, а заставляет отпустить добычу. */
+        TENTACLE(0.0f, false),
         BODY(1.0f, false),
         HIP(0.5f, true),
         KNEE(1.5f, true),

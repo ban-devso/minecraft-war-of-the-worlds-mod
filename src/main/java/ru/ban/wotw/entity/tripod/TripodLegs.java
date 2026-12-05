@@ -125,7 +125,7 @@ public final class TripodLegs {
      * Высота основания корпуса: по опорам, не ниже рельефа под корпусом и так,
      * чтобы все ноги дотягивались.
      */
-    public double bodyBaseY(Level level, Vec3 base, float yaw) {
+    public double bodyBaseY(Level level, Vec3 base, float yaw, double crouch) {
         double sum = 0.0;
         double maxBase = Double.MAX_VALUE;
         for (int i = 0; i < feet.length; i++) {
@@ -137,10 +137,10 @@ public final class TripodLegs {
             double vertical = Math.sqrt(Math.max(0.0, reach * reach - horizontal * horizontal));
             maxBase = Math.min(maxBase, support.y + TripodGeometry.ANKLE + vertical - TripodGeometry.HIP_HEIGHT);
         }
-        double desired = sum / feet.length;
+        double desired = sum / feet.length - crouch;
         TripodTerrain.Surface under = TripodTerrain.sample(level, base.x, base.z);
         if (under != null) {
-            desired = Math.max(desired, under.ground() + BODY_CLEARANCE - TripodGeometry.BODY_BOTTOM);
+            desired = Math.max(desired, under.ground() + BODY_CLEARANCE - TripodGeometry.BODY_BOTTOM - crouch);
         }
         // Если зазор и длина ног спорят (навес, тонкая площадка), побеждают ноги:
         // корпус пройдёт сквозь навес, но машина не повиснет без опоры

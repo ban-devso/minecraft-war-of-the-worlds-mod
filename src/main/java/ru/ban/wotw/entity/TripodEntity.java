@@ -45,6 +45,7 @@ import ru.ban.wotw.entity.tripod.TripodLegs;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.weapon.Ballistics;
 import ru.ban.wotw.weapon.HeatRay;
+import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -81,6 +82,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final float THIGH_PART_SIZE = 1.6f;
     private static final float KNEE_PART_SIZE = 2.2f;
     private static final float SHIN_PART_SIZE = 1.4f;
+    private static final float TENTACLE_PART_SIZE = 1.6f;
+    /** Хитбокс щупальца ставится ближе к кончику: по нему и бьют, спасая жертву. */
+    private static final double TENTACLE_PART_AT = 0.75;
 
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.tripod.idle");
 
@@ -96,6 +100,18 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Vector3f> DATA_BEAM_END =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Byte> DATA_GRAB_PHASE =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> DATA_GRAB_TENTACLE =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Vector3f> DATA_GRAB_TIP =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Integer> DATA_GRAB_VICTIM =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_GRAB_PROGRESS =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Vector3f> DATA_LIFT_START =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Float> DATA_STEP_PROGRESS =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
 
@@ -108,6 +124,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private final TripodPart hoodPart;
     private final TripodPart bodyPart;
     private final TripodPart[][] legParts = new TripodPart[TripodGeometry.LEGS][];
+    private final TripodPart tentaclePart;
+    private final TentacleGrab grab = new TentacleGrab(this);
 
     private double walked;
     private int nextUllaTick;
@@ -147,6 +165,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             legParts[leg] = legList.toArray(TripodPart[]::new);
             all.addAll(legList);
         }
+        tentaclePart = new TripodPart(this, TripodDamage.Zone.TENTACLE, -1, TENTACLE_PART_SIZE, TENTACLE_PART_SIZE);
+        all.add(tentaclePart);
         parts = all.toArray(TripodPart[]::new);
     }
 
@@ -191,6 +211,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         builder.define(DATA_STEP_PROGRESS, 0.0f);
         builder.define(DATA_BEAM_STATE, (byte) HeatRay.State.IDLE.ordinal());
         builder.define(DATA_BEAM_END, new Vector3f());
+        builder.define(DATA_GRAB_PHASE, (byte) TentacleGrab.Phase.IDLE.ordinal());
+        builder.define(DATA_GRAB_TENTACLE, (byte) 0);
+        builder.define(DATA_GRAB_TIP, new Vector3f());
+        builder.define(DATA_GRAB_VICTIM, -1);
+        builder.define(DATA_GRAB_PROGRESS, 0.0f);
+        builder.define(DATA_LIFT_START, new Vector3f());
     }
 
     @Override
@@ -253,7 +279,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         super.customServerAiStep();
         // Цель, переданная сигналом «улла», не ведётся целевой задачей — сбрасываем сами
         LivingEntity target = getTarget();
-        if (target != null && (!target.isAlive() || target.isRemoved())) {
+        if (target != null && (!target.isAlive() || target.isRemoved() || target.getVehicle() instanceof TripodEntity)) {
             setTarget(null);
         }
         Vec3 base = position();
@@ -266,10 +292,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         stride.tick(base);
         Vec3 moved = base.add(motion);
         legs.tick(level(), moved, getYRot(), motion);
-        double y = legs.bodyBaseY(level(), moved, getYRot());
+        double y = legs.bodyBaseY(level(), moved, getYRot(), grab.isReaching() ? TripodGeometry.CROUCH_DEPTH : 0.0);
         setPos(moved.x, y, moved.z);
         boolean aimed = turnHood(heatRay.aim());
         heatRay.tick((ServerLevel) level(), aimed);
+        grab.tick((ServerLevel) level());
+        syncGrab();
         syncLegs();
         entityData.set(DATA_BEAM_STATE, (byte) heatRay.state().ordinal());
         Vec3 end = heatRay.beamEnd();
@@ -436,6 +464,80 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return entityData.get(DATA_STEP_PROGRESS);
     }
 
+    private void syncGrab() {
+        entityData.set(DATA_GRAB_PHASE, (byte) grab.phase().ordinal());
+        entityData.set(DATA_GRAB_TENTACLE, (byte) grab.tentacle());
+        entityData.set(DATA_GRAB_TIP, toVector(grab.tip()));
+        entityData.set(DATA_GRAB_VICTIM, grab.victim() == null ? -1 : grab.victim().getId());
+        entityData.set(DATA_GRAB_PROGRESS, grab.progress());
+        entityData.set(DATA_LIFT_START, toVector(grab.liftStart()));
+    }
+
+    private static Vector3f toVector(Vec3 v) {
+        return new Vector3f((float) v.x, (float) v.y, (float) v.z);
+    }
+
+    private static Vec3 toVec(Vector3f v) {
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    public TripodPart tentaclePart() {
+        return tentaclePart;
+    }
+
+    public TentacleGrab grab() {
+        return grab;
+    }
+
+    public TentacleGrab.Phase grabPhase() {
+        return TentacleGrab.Phase.values()[entityData.get(DATA_GRAB_PHASE)];
+    }
+
+    public boolean isGrabbing() {
+        TentacleGrab.Phase phase = grabPhase();
+        return phase == TentacleGrab.Phase.REACH || phase == TentacleGrab.Phase.LIFT;
+    }
+
+    public int grabTentacle() {
+        return entityData.get(DATA_GRAB_TENTACLE);
+    }
+
+    /** Кончик щупальца в мире (для IK на клиенте). */
+    public Vec3 grabTip() {
+        return toVec(entityData.get(DATA_GRAB_TIP));
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        return getPassengers().size() < WotwConfig.CAGE_CAPACITY.get();
+    }
+
+    /** Пленники машиной не управляют; пилот появится на M3. */
+    @Override
+    public LivingEntity getControllingPassenger() {
+        return null;
+    }
+
+    @Override
+    public boolean shouldRiderSit() {
+        return false;
+    }
+
+    /** Пленник стоит на сиденье клетки; поднимаемый — на пути от точки захвата. */
+    @Override
+    protected void positionRider(Entity passenger, MoveFunction callback) {
+        if (!hasPassenger(passenger)) {
+            return;
+        }
+        boolean lifting = passenger.getId() == entityData.get(DATA_GRAB_VICTIM)
+                && grabPhase() == TentacleGrab.Phase.LIFT;
+        float progress = lifting ? entityData.get(DATA_GRAB_PROGRESS) : 1.0f;
+        Vec3 pos = grab.passengerPosition(passenger, getPassengers().indexOf(passenger), progress,
+                toVec(entityData.get(DATA_LIFT_START)));
+        callback.accept(passenger, pos.x, pos.y, pos.z);
+        passenger.resetFallDistance();
+    }
+
     private void updateParts() {
         Vec3 base = position();
         float yaw = yBodyRot;
@@ -460,9 +562,18 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
                 list[THIGH_PARTS + 1 + i].moveCenterTo(kneePos.lerp(ankle, (i + 0.5) / SHIN_PARTS));
             }
         }
+        Vec3 root = grab.root(grabTentacle());
+        tentaclePart.moveCenterTo(isGrabbing() ? root.lerp(grabTip(), TENTACLE_PART_AT) : root);
     }
 
     boolean hurtPart(TripodPart part, DamageSource source, float amount) {
+        if (part.zone() == TripodDamage.Zone.TENTACLE) {
+            if (!level().isClientSide && !isInvulnerableTo(source)) {
+                grab.onTentacleHit();
+                playHurtSound(source);
+            }
+            return true;
+        }
         float scaled = amount * part.zone().multiplier();
         if (!part.zone().isLeg()) {
             return hurt(source, scaled);

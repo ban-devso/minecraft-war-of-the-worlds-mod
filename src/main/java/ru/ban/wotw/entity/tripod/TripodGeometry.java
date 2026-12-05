@@ -1,5 +1,7 @@
 package ru.ban.wotw.entity.tripod;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.util.Mth;
@@ -40,11 +42,43 @@ public final class TripodGeometry {
     public static final Vec3 SMOKE_MUZZLE_L_PX = new Vec3(-15, 119, -16);
     public static final Vec3 SMOKE_MUZZLE_R_PX = new Vec3(15, 119, -16);
 
+    /** Корни щупалец tentacle_0..5 под воротником корпуса. */
+    public static final List<Vec3> TENTACLE_ROOTS_PX = List.of(
+            new Vec3(-6.5000, 116, -11.2583),
+            new Vec3(-13.0000, 116, -0.0000),
+            new Vec3(-6.5000, 116, 11.2583),
+            new Vec3(6.5000, 116, 11.2583),
+            new Vec3(13.0000, 116, 0.0000),
+            new Vec3(6.5000, 116, -11.2583));
+    /** Сиденья seat_0..3 в клетке: пленник стоит здесь ногами. */
+    public static final List<Vec3> CAGE_SEATS_PX = List.of(
+            new Vec3(3.5, 113, 20.5),
+            new Vec3(-3.5, 113, 20.5),
+            new Vec3(3.5, 113, 27.5),
+            new Vec3(-3.5, 113, 27.5));
+    /** Длина щупальца: 8 сегментов по 8 px. */
+    public static final double TENTACLE_LENGTH = 64 * PX;
+    /** Во сколько раз щупальце вытягивается при захвате. */
+    public static final double TENTACLE_MAX_STRETCH = 1.6;
+    /** На сколько машина приседает, дотягиваясь щупальцем до земли. */
+    public static final double CROUCH_DEPTH = 6.0;
+
     /** Локаторы модели, которые сервер повторяет смещениями; сверяются тестом с geo.json. */
-    public static final Map<String, Vec3> MODEL_POINTS = Map.of(
-            "muzzle", MUZZLE_PX,
-            "smoke_muzzle_l", SMOKE_MUZZLE_L_PX,
-            "smoke_muzzle_r", SMOKE_MUZZLE_R_PX);
+    public static final Map<String, Vec3> MODEL_POINTS = modelPoints();
+
+    private static Map<String, Vec3> modelPoints() {
+        Map<String, Vec3> points = new LinkedHashMap<>();
+        points.put("muzzle", MUZZLE_PX);
+        points.put("smoke_muzzle_l", SMOKE_MUZZLE_L_PX);
+        points.put("smoke_muzzle_r", SMOKE_MUZZLE_R_PX);
+        for (int i = 0; i < TENTACLE_ROOTS_PX.size(); i++) {
+            points.put("tentacle_" + i, TENTACLE_ROOTS_PX.get(i));
+        }
+        for (int i = 0; i < CAGE_SEATS_PX.size(); i++) {
+            points.put("seat_" + i, CAGE_SEATS_PX.get(i));
+        }
+        return Map.copyOf(points);
+    }
 
     private TripodGeometry() {
     }

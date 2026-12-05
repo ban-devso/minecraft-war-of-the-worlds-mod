@@ -13,7 +13,8 @@ public class TripodTargetGoal<T extends LivingEntity> extends NearestAttackableT
     private static final double VERTICAL_FRACTION = 0.5;
 
     public TripodTargetGoal(TripodEntity tripod, Class<T> type) {
-        super(tripod, type, true);
+        // Пленники в клетке — уже не цели
+        super(tripod, type, 10, true, false, e -> !(e.getVehicle() instanceof TripodEntity));
     }
 
     @Override

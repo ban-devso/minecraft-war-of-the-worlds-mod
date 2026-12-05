@@ -44,4 +44,8 @@ def main(commands):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    try:
+        main(sys.argv[1:])
+    except OSError as error:
+        print(f"rcon: сервер недоступен ({error})", file=sys.stderr)
+        sys.exit(1)

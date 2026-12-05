@@ -21,7 +21,7 @@ LEG_YAWS = (0, 120, 240)
 LEG_THICKNESS = 3.0
 TENTACLES = 6
 TENTACLE_SEGMENTS = 8
-TENTACLE_SEG_LEN = 6.0
+TENTACLE_SEG_LEN = 8.0
 WIRES = 28
 
 # Знаки поворота куба вокруг X и Y в Blockbench (проверено загрузкой в Blockbench)

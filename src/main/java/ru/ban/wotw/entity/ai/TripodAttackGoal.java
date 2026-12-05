@@ -6,10 +6,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.weapon.TentacleGrab;
 
 /**
  * Охота и атака: к цели — шагом, в досягаемости луча и при прямой видимости —
- * остановка и тепловой луч. Спрятавшуюся цель забрасывает чёрным дымом.
+ * остановка и тепловой луч. Цель в досягаемости щупальца — в клетку,
+ * спрятавшуюся — забрасывает чёрным дымом.
  */
 public class TripodAttackGoal extends Goal {
     /** Стреляет с запасом, чтобы цель не выходила из луча при первом шаге. */
@@ -56,6 +58,17 @@ public class TripodAttackGoal extends Goal {
     public void tick() {
         LivingEntity target = tripod.getTarget();
         if (target == null) {
+            return;
+        }
+        if (tripod.grab().phase() != TentacleGrab.Phase.IDLE) {
+            tripod.stride().stop();
+            tripod.heatRay().stop();
+            return;
+        }
+        if (tripod.grab().canGrab(target)) {
+            tripod.stride().stop();
+            tripod.heatRay().stop();
+            tripod.grab().start(target);
             return;
         }
         double range = WotwConfig.HEAT_RAY_RANGE.get() * ATTACK_RANGE_FACTOR;

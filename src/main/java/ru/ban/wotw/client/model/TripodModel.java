@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
+import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.DefaultedEntityGeoModel;
@@ -19,6 +20,9 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
     /** Крен «валящейся» походки, как у табурета, катящегося на ножках. */
     private static final float SWAY_RAD = 4.0f * Mth.DEG_TO_RAD;
     private static final double LEG_SPACING_RAD = Math.toRadians(120.0);
+    private static final int TENTACLE_SEGMENTS = 8;
+    /** Длина щупальца в блоках модели: 8 сегментов по 8 px. */
+    private static final float TENTACLE_LENGTH_MODEL = 64.0f / PIXELS;
 
     private final Vector3f hipRot = new Vector3f();
     private final Vector3f kneeRot = new Vector3f();
@@ -67,6 +71,15 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
             setRotation(knee, kneeRot);
             setRotation(foot, footRot);
         }
+        for (int i = 0; i < TripodGeometry.TENTACLE_ROOTS_PX.size(); i++) {
+            GeoBone tentacleRoot = bone("tentacle_" + i);
+            if (tentacleRoot != null) {
+                tentacleRoot.updateScale(1.0f, 1.0f, 1.0f);
+            }
+        }
+        if (tripod.grabPhase() != TentacleGrab.Phase.IDLE) {
+            reachTentacle(tripod, bodyFrame, base, yaw);
+        }
     }
 
     private void applySway(TripodEntity tripod, GeoBone body) {
@@ -81,6 +94,36 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         float amount = Mth.sin(tripod.stepProgress() * Mth.PI) * SWAY_RAD;
         Quaternionf tilt = new Quaternionf().rotationAxis(amount, dz, 0.0f, -dx);
         setRotation(body, LegIk.toEulerZyx(tilt, new Vector3f()));
+    }
+
+    /** Щупальце тянется к кончику, синхронизированному сервером (CCD-IK). */
+    private void reachTentacle(TripodEntity tripod, Matrix4f bodyFrame, Vec3 base, float yaw) {
+        int index = tripod.grabTentacle();
+        GeoBone root = bone("tentacle_" + index);
+        GeoBone[] segments = new GeoBone[TENTACLE_SEGMENTS];
+        Vector3f[] pivots = new Vector3f[TENTACLE_SEGMENTS];
+        for (int s = 0; s < TENTACLE_SEGMENTS; s++) {
+            segments[s] = bone("tentacle_" + index + "_seg_" + s);
+            if (segments[s] == null || root == null) {
+                return;
+            }
+            pivots[s] = pivot(segments[s]);
+        }
+        Vec3 tipWorld = tripod.grabTip().subtract(base);
+        Vec3 tipModel = TripodGeometry.worldToModel(tipWorld.x, tipWorld.y, tipWorld.z, yaw)
+                .scale(1.0 / TripodGeometry.MODEL_SCALE);
+        Vector3f target = new Vector3f((float) tipModel.x, (float) tipModel.y, (float) tipModel.z);
+        Vector3f endLocal = new Vector3f(pivots[0]).sub(0.0f, TENTACLE_LENGTH_MODEL, 0.0f);
+        // Щупальце вытягивается целиком: корень масштабируется вокруг своей опоры
+        Vector3f rootPos = new Matrix4f(bodyFrame).transformPosition(pivot(root), new Vector3f());
+        float stretch = Math.clamp(rootPos.distance(target) / TENTACLE_LENGTH_MODEL, 1.0f,
+                (float) TripodGeometry.TENTACLE_MAX_STRETCH);
+        root.updateScale(stretch, stretch, stretch);
+        Matrix4f rootFrame = new Matrix4f(bodyFrame).mul(local(root));
+        Quaternionf[] rotations = TentacleIk.solve(rootFrame, pivots, endLocal, target);
+        for (int s = 0; s < TENTACLE_SEGMENTS; s++) {
+            setRotation(segments[s], LegIk.toEulerZyx(rotations[s], new Vector3f()));
+        }
     }
 
     private GeoBone bone(String name) {
@@ -106,6 +149,7 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
                 .rotateZ(bone.getRotZ())
                 .rotateY(bone.getRotY())
                 .rotateX(bone.getRotX())
+                .scale(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ())
                 .translate(-p.x, -p.y, -p.z);
     }
 }

@@ -58,7 +58,7 @@ public class TripodPart extends PartEntity<TripodEntity> {
 
     @Override
     public boolean isPickable() {
-        return true;
+        return zone != TripodDamage.Zone.TENTACLE || getParent().isGrabbing();
     }
 
     @Override

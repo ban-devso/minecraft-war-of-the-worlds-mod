@@ -5,14 +5,17 @@ import java.util.List;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.Vec2Argument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -56,6 +59,10 @@ public final class WotwCommands {
                                 .then(Commands.argument("target", Vec3Argument.vec3())
                                         .executes(WotwCommands::smokeTripods)))
                         .then(Commands.literal("clouds").executes(WotwCommands::listClouds))
+                        .then(Commands.literal("hittentacle").executes(WotwCommands::hitTentacles))
+                        .then(Commands.literal("grab")
+                                .then(Commands.argument("victim", EntityArgument.entity())
+                                        .executes(WotwCommands::grabWithTripods)))
                         .then(Commands.literal("walk")
                                 .then(Commands.argument("target", Vec2Argument.vec2())
                                         .executes(WotwCommands::walkTripods)))));
@@ -68,10 +75,11 @@ public final class WotwCommands {
             Vec3 wp = t.stride().finalWaypoint();
             TripodTerrain.Surface ground = TripodTerrain.sample(t.level(), t.getX(), t.getZ());
             report(ctx.getSource(), String.format(
-                    "tripod #%d target=%s beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
+                    "tripod #%d target=%s grab=%s cage=%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
                             + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s",
                     t.getId(), t.getTarget() == null ? "-"
                             : t.getTarget().getType().toShortString() + "#" + t.getTarget().getId(),
+                    t.grab().phase(), t.getPassengers().size(),
                     t.heatRay().state(), fmt(t.heatRay().beamEnd()), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
                     wp == null ? "-" : String.format("%.0f %.0f %.0f", wp.x, wp.y, wp.z),
                     t.steppingLeg(), t.getHealth(),
@@ -101,6 +109,36 @@ public final class WotwCommands {
         tripods.forEach(t -> t.launchSmoke(target));
         report(ctx.getSource(), "black smoke: " + tripods.size() + " canisters at " + target);
         return tripods.size();
+    }
+
+    private static int grabWithTripods(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Entity victim = EntityArgument.getEntity(ctx, "victim");
+        if (!(victim instanceof LivingEntity living)) {
+            report(ctx.getSource(), "grab: not a living entity");
+            return 0;
+        }
+        int started = 0;
+        for (TripodEntity t : tripods(ctx.getSource().getLevel())) {
+            if (t.grab().canGrab(living)) {
+                t.stride().stop();
+                t.grab().start(living);
+                started++;
+            }
+        }
+        report(ctx.getSource(), "grab: " + started + " tripods reach for " + victim.getName().getString());
+        return started;
+    }
+
+    private static int hitTentacles(CommandContext<CommandSourceStack> ctx) {
+        int hit = 0;
+        for (TripodEntity t : tripods(ctx.getSource().getLevel())) {
+            if (t.tentaclePart().isPickable()
+                    && t.tentaclePart().hurt(ctx.getSource().getLevel().damageSources().generic(), 1.0f)) {
+                hit++;
+            }
+        }
+        report(ctx.getSource(), "tentacles hit: " + hit);
+        return hit;
     }
 
     private static int listClouds(CommandContext<CommandSourceStack> ctx) {
