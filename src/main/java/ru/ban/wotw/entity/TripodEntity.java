@@ -94,6 +94,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final double LIMP_SPEED = 0.55;
     private static final int RED_WEED_INTERVAL = 100;
     private static final int RETURN_IDLE_TICKS = 200;
+    /** Метка тех, кем уже кормились марсиане: машины их больше не ловят. */
+    public static final String FED_TAG = "wotw_fed";
     private static final double FEED_DISTANCE = 14.0;
     private static final int FEED_EFFECT_TICKS = 400;
     private static final int RED_WEED_ATTEMPTS = 8;
@@ -917,6 +919,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         grab.releasePrisoners();
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(FEED_DISTANCE),
                 e -> e.hasEffect(MobEffects.SLOW_FALLING) && !(e instanceof TripodEntity))) {
+            victim.addTag(FED_TAG);
             victim.addEffect(new MobEffectInstance(MobEffects.WITHER, FEED_EFFECT_TICKS, 1));
             victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, FEED_EFFECT_TICKS, 3));
             victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, FEED_EFFECT_TICKS, 2));
@@ -939,6 +942,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
      * днём — как обычно (проверка видимости остаётся за целевой задачей).
      */
     public boolean canSpot(LivingEntity entity) {
+        if (entity.getTags().contains(FED_TAG)) {
+            return false;
+        }
         if (!TripodLamps.isNight(level()) || distanceToSqr(entity) < CLOSE_SIGHT * CLOSE_SIGHT) {
             return true;
         }

@@ -97,7 +97,8 @@ public final class TentacleGrab {
     }
 
     public boolean canGrab(LivingEntity target) {
-        if (phase != Phase.IDLE || cooldown > 0 || target.isPassenger() || target instanceof TripodEntity) {
+        if (phase != Phase.IDLE || cooldown > 0 || target.isPassenger() || target instanceof TripodEntity
+                || target.getTags().contains(TripodEntity.FED_TAG)) {
             return false;
         }
         if (owner.cageCount() >= WotwConfig.CAGE_CAPACITY.get()) {
