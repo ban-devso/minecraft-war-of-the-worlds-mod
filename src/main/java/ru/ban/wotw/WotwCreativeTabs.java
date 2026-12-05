@@ -1,0 +1,39 @@
+package ru.ban.wotw;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+public final class WotwCreativeTabs {
+    public static final String TITLE_KEY = "itemGroup." + WotwMod.MODID;
+
+    private static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, WotwMod.MODID);
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN = TABS.register("main",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable(TITLE_KEY))
+                    .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
+                    .icon(() -> WotwItems.TRIPOD_SPAWN_EGG.get().getDefaultInstance())
+                    .displayItems((params, output) -> output.accept(WotwItems.TRIPOD_SPAWN_EGG.get()))
+                    .build());
+
+    private WotwCreativeTabs() {
+    }
+
+    static void register(IEventBus modBus) {
+        TABS.register(modBus);
+        modBus.addListener(WotwCreativeTabs::onBuildContents);
+    }
+
+    private static void onBuildContents(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
+            event.accept(WotwItems.TRIPOD_SPAWN_EGG);
+        }
+    }
+}
