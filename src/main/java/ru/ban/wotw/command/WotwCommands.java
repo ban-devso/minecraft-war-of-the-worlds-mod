@@ -24,6 +24,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.world.InvasionManager;
 import ru.ban.wotw.entity.CylinderEntity;
 import net.minecraft.core.BlockPos;
@@ -76,6 +77,7 @@ public final class WotwCommands {
                                         .executes(WotwCommands::grabWithTripods)))
                         .then(Commands.literal("down").executes(WotwCommands::downTripods))
                         .then(Commands.literal("cylinders").executes(WotwCommands::listCylinders))
+                        .then(Commands.literal("microbes").executes(WotwCommands::microbes))
                         .then(Commands.literal("skipcylinder").executes(WotwCommands::skipCylinders))
                         .then(Commands.literal("pilot").executes(WotwCommands::boardTripod))
                         .then(Commands.literal("repair")
@@ -101,14 +103,14 @@ public final class WotwCommands {
             Vec3 wp = t.stride().finalWaypoint();
             TripodTerrain.Surface ground = TripodTerrain.sample(t.level(), t.getX(), t.getZ());
             report(ctx.getSource(), String.format(
-                    "tripod #%d target=%s grab=%s cage=%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f legs=%s downed=%s"
+                    "tripod #%d target=%s grab=%s cage=%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f legs=%s downed=%s lifeless=%s"
                             + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s",
                     t.getId(), t.getTarget() == null ? "-"
                             : t.getTarget().getType().toShortString() + "#" + t.getTarget().getId(),
                     t.grab().phase(), t.getPassengers().size(),
                     t.heatRay().state(), fmt(t.heatRay().beamEnd()), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
                     wp == null ? "-" : String.format("%.0f %.0f %.0f", wp.x, wp.y, wp.z),
-                    t.steppingLeg(), t.getHealth(), t.legHealthSummary(), t.isDowned(),
+                    t.steppingLeg(), t.getHealth(), t.legHealthSummary(), t.isDowned(), t.isLifeless(),
                     ground == null ? "?" : ground.ground(), ground == null ? "?" : ground.fluidDepth(),
                     ground == null ? "?" : String.format("%.1f", t.getY() + TripodGeometry.BODY_BOTTOM - ground.ground()),
                     t.legStretch(), t.legSpeedFactor(),
@@ -131,6 +133,17 @@ public final class WotwCommands {
         CylinderEntity cylinder = InvasionManager.launch(ctx.getSource().getLevel(), at);
         report(ctx.getSource(), "cylinder launched: " + (cylinder != null));
         return cylinder != null ? 1 : 0;
+    }
+
+    /** Состарить всё марсианское на microbeDays дней: машины и марсиане гибнут, трава белеет. */
+    private static int microbes(CommandContext<CommandSourceStack> ctx) {
+        ServerLevel level = ctx.getSource().getLevel();
+        long ticks = WotwConfig.MICROBE_DAYS.get() * 24000L;
+        tripods(level).forEach(t -> t.age(ticks + 12000L));
+        level.getEntities(WotwEntities.MARTIAN.get(), e -> true).forEach(m -> m.age(ticks));
+        InvasionManager.ageLanding(level, ticks);
+        report(ctx.getSource(), "aged by " + ticks + " ticks");
+        return 1;
     }
 
     private static int listCylinders(CommandContext<CommandSourceStack> ctx) {

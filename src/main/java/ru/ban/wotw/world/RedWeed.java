@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.levelgen.Heightmap;
 import ru.ban.wotw.WotwBlocks;
 
@@ -52,6 +53,24 @@ public final class RedWeed {
     private static BlockPos shore(ServerLevel level, BlockPos water, RandomSource random) {
         BlockPos side = water.offset(random.nextInt(5) - 2, 0, random.nextInt(5) - 2);
         return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, side).below();
+    }
+
+    /** Трава, тронутая микробами: белеет, потом сгнивает (по роману белая и хрупкая). */
+    public static final BooleanProperty BLEACHED = BooleanProperty.create("bleached");
+
+    /** Случайный тик: пока марсиане живы — расползается, после микробов белеет и исчезает. */
+    public static void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!InvasionManager.microbesActive(level)) {
+            if (!state.getValue(BLEACHED)) {
+                spreadFrom(level, pos, random);
+            }
+            return;
+        }
+        if (!state.getValue(BLEACHED)) {
+            level.setBlock(pos, state.setValue(BLEACHED, true), 3);
+        } else {
+            level.removeBlock(pos, false);
+        }
     }
 
     /** Случайный тик травы: побег на соседнюю клетку. */

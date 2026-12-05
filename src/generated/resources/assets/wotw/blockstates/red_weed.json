@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "bleached=false": {
       "model": "wotw:block/red_weed"
+    },
+    "bleached=true": {
+      "model": "wotw:block/red_weed_bleached"
     }
   }
 }

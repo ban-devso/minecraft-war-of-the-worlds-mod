@@ -31,6 +31,8 @@ public final class InvasionManager extends SavedData {
 
     private long lastNight = -1;
     private int launched;
+    /** Игровое время последней высадки: через microbeDays после неё гибнет красная трава. */
+    private long lastLanding = -1;
 
     private static InvasionManager get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
@@ -41,6 +43,7 @@ public final class InvasionManager extends SavedData {
         InvasionManager manager = new InvasionManager();
         manager.lastNight = tag.getLong("LastNight");
         manager.launched = tag.getInt("Launched");
+        manager.lastLanding = tag.contains("LastLanding") ? tag.getLong("LastLanding") : -1;
         return manager;
     }
 
@@ -48,7 +51,22 @@ public final class InvasionManager extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLong("LastNight", lastNight);
         tag.putInt("Launched", launched);
+        tag.putLong("LastLanding", lastLanding);
         return tag;
+    }
+
+    /** Микробы уже взялись за марсианскую жизнь: после последней высадки прошло microbeDays дней. */
+    public static boolean microbesActive(ServerLevel level) {
+        ServerLevel overworld = level.getServer().overworld();
+        long landing = get(overworld).lastLanding;
+        return landing >= 0 && overworld.getGameTime() - landing >= WotwConfig.MICROBE_DAYS.get() * DAY;
+    }
+
+    /** Отладка: сдвинуть последнюю высадку в прошлое, чтобы микробы взялись сразу. */
+    public static void ageLanding(ServerLevel level, long ticks) {
+        InvasionManager manager = get(level.getServer().overworld());
+        manager.lastLanding = Math.max(0, (manager.lastLanding < 0 ? level.getGameTime() : manager.lastLanding) - ticks);
+        manager.setDirty();
     }
 
     @SubscribeEvent
@@ -97,6 +115,7 @@ public final class InvasionManager extends SavedData {
         if (cylinder != null) {
             InvasionManager manager = get(level);
             manager.launched++;
+            manager.lastLanding = level.getGameTime();
             manager.setDirty();
             WotwMod.LOGGER.info("cylinder launched to {}", at);
         }

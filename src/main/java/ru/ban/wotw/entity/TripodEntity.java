@@ -94,6 +94,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final double LIMP_SPEED = 0.55;
     private static final int RED_WEED_INTERVAL = 100;
     private static final int RETURN_IDLE_TICKS = 200;
+    private static final long TICKS_PER_DAY = 24000L;
+    /** Полдня болезни перед гибелью экипажа. */
+    private static final long SICK_TICKS = 12000L;
     /** Метка тех, кем уже кормились марсиане: машины их больше не ловят. */
     public static final String FED_TAG = "wotw_fed";
     private static final double FEED_DISTANCE = 14.0;
@@ -181,6 +184,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Boolean> DATA_RAY_BROKEN =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Машина мертва от земных микробов: стоит неподвижно, фонари погасли. */
+    private static final EntityDataAccessor<Boolean> DATA_LIFELESS =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BOOLEAN);
     /** id сущности пилота или -1: клиенту нужно знать, кто за управлением (камера, HUD). */
     private static final EntityDataAccessor<Integer> DATA_PILOT =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.INT);
@@ -218,6 +224,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private Vec3 home;
     private UUID homeCylinder;
     private int idleWithPrisoners;
+    /** Игровое время высадки: от него считаются дни до гибели экипажа от микробов. */
+    private long landedAt = -1;
     private int fallTicks;
     private boolean smokeFromLeft;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
@@ -302,6 +310,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         builder.define(DATA_FALL, 0.0f);
         builder.define(DATA_RAY_BROKEN, false);
         builder.define(DATA_PILOT, -1);
+        builder.define(DATA_LIFELESS, false);
         builder.define(DATA_SMOKE_COOLDOWN, 0);
         builder.define(DATA_FALL_DIR, new Vector3f(0.0f, 0.0f, 1.0f));
         for (EntityDataAccessor<Float> leg : DATA_LEG_HEALTH) {
@@ -391,6 +400,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             standStill();
         }
         if (!level().isClientSide) {
+            tickMicrobes();
+        }
+        if (!level().isClientSide) {
             // Прочность ног нужна HUD и у сбитой машины, у которой шаг ИИ не идёт
             for (int i = 0; i < TripodGeometry.LEGS; i++) {
                 entityData.set(DATA_LEG_HEALTH.get(i), damage.legHealth(i) / TripodDamage.LEG_MAX_HEALTH);
@@ -414,7 +426,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
-        if (downed) {
+        if (downed || isLifeless()) {
             return;
         }
         if (tickCount == ullaAnswerTick) {
@@ -595,7 +607,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         yHeadRot = yaw + hoodRelative;
 
         double alignment = Math.cos(Mth.wrapDegrees(targetYaw - yaw) * Mth.DEG_TO_RAD);
-        double speed = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * stride.speedModifier()
+        double speed = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * stride.speedModifier() * (1.0 - 0.8 * sickness())
                 * Math.max(0.0, alignment) * legs.speedFactor(base, yaw) * (isLimping() ? LIMP_SPEED : 1.0);
         return TripodGeometry.forward(yaw).scale(Math.min(speed, distance));
     }
@@ -973,6 +985,58 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         targetSeenTick = tickCount;
     }
 
+    /**
+     * По роману марсиан убили земные бактерии. Через microbeDays дней после высадки
+     * экипаж полдня болеет (машина слабеет и замедляется), потом умирает: машина
+     * застывает стоя. Своих машин (пилот — игрок) это не касается.
+     */
+    private void tickMicrobes() {
+        long now = level().getGameTime();
+        if (landedAt < 0) {
+            landedAt = now;
+        }
+        if (owner != null || downed || isLifeless()) {
+            return;
+        }
+        if (now - landedAt >= microbeDeadline() + SICK_TICKS) {
+            die();
+        }
+    }
+
+    private long microbeDeadline() {
+        return WotwConfig.MICROBE_DAYS.get() * TICKS_PER_DAY;
+    }
+
+    /** Отладка: состарить машину на ticks тиков (микробы). */
+    public void age(long ticks) {
+        landedAt = (landedAt < 0 ? level().getGameTime() : landedAt) - ticks;
+    }
+
+    /** Болезнь экипажа 0…1: машина слабеет, ход замедляется. */
+    public float sickness() {
+        if (landedAt < 0 || owner != null) {
+            return 0.0f;
+        }
+        long sick = level().getGameTime() - landedAt - microbeDeadline();
+        return Mth.clamp((float) sick / SICK_TICKS, 0.0f, 1.0f);
+    }
+
+    /** Экипаж мёртв: машина замирает стоя, луч и щупальца бездействуют, пленники выпущены. */
+    private void die() {
+        entityData.set(DATA_LIFELESS, true);
+        entityData.set(DATA_RAY_BROKEN, true);
+        heatRay.stop();
+        grab.freeAll();
+        setTarget(null);
+        stride.stop();
+        goalSelector.removeAllGoals(goal -> true);
+        targetSelector.removeAllGoals(goal -> true);
+    }
+
+    public boolean isLifeless() {
+        return entityData.get(DATA_LIFELESS);
+    }
+
     public boolean isLimping() {
         return damage.brokenCount() == 1;
     }
@@ -1097,7 +1161,13 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
                 1.0f, 0.8f + random.nextFloat() * 0.3f);
         ((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getEyeY(),
                 player.getZ(), 12, 0.6, 0.6, 0.6, 0.2);
-        if (downed && !rising && canRise()) {
+        if (isLifeless() && canRise()) {
+            // Мёртвую от микробов машину забирает тот, кто вставил новый генератор
+            entityData.set(DATA_LIFELESS, false);
+            owner = player.getUUID();
+            setNoAi(false);
+            player.displayClientMessage(Component.translatable(KEY_RISING), true);
+        } else if (downed && !rising && canRise()) {
             owner = player.getUUID();
             rising = true;
             player.displayClientMessage(Component.translatable(KEY_RISING), true);
@@ -1302,6 +1372,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         damage.save(tag);
         tag.putBoolean(TAG_DOWNED, downed);
         tag.putBoolean(TAG_RAY_BROKEN, isRayBroken());
+        tag.putLong("LandedAt", landedAt);
+        tag.putBoolean("Lifeless", isLifeless());
         if (home != null) {
             tag.putDouble("HomeX", home.x);
             tag.putDouble("HomeY", home.y);
@@ -1326,6 +1398,14 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             legs.setBroken(i, damage.isBroken(i));
         }
         entityData.set(DATA_RAY_BROKEN, tag.getBoolean(TAG_RAY_BROKEN));
+        if (tag.contains("LandedAt")) {
+            landedAt = tag.getLong("LandedAt");
+        }
+        if (tag.getBoolean("Lifeless")) {
+            entityData.set(DATA_LIFELESS, true);
+            goalSelector.removeAllGoals(goal -> true);
+            targetSelector.removeAllGoals(goal -> true);
+        }
         if (tag.contains("HomeX")) {
             home = new Vec3(tag.getDouble("HomeX"), tag.getDouble("HomeY"), tag.getDouble("HomeZ"));
         }
@@ -1450,7 +1530,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         // Сбитая машина не шевелит щупальцами: они обмякают (TripodModel#hangLimp)
         controllers.add(new AnimationController<>(this, "idle", 10,
-                state -> isDowned() ? PlayState.STOP : state.setAndContinue(IDLE)));
+                state -> isDowned() || isLifeless() ? PlayState.STOP : state.setAndContinue(IDLE)));
     }
 
     @Override

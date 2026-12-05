@@ -86,6 +86,9 @@ public final class TripodClientEffects {
             return;
         }
         state.crashed = false;
+        if (tripod.isLifeless()) {
+            return;
+        }
         tickSteps(level, tripod, state);
         tickBeam(tripod, state);
     }

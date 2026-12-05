@@ -17,6 +17,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import ru.ban.wotw.config.WotwConfig;
 
 /**
  * Марсианин. На Земле тяжёл и медлителен (по роману едва ворочается и тяжело дышит),
@@ -24,6 +25,11 @@ import net.minecraft.world.level.Level;
  */
 public class MartianEntity extends PathfinderMob {
     private static final int HOME_RADIUS = 7;
+    private static final long TICKS_PER_DAY = 24000L;
+    private static final int SICK_INTERVAL = 40;
+    private static final float SICK_DAMAGE = 3.0f;
+
+    private long bornAt = -1;
 
     public MartianEntity(EntityType<? extends MartianEntity> type, Level level) {
         super(type, level);
@@ -43,6 +49,27 @@ public class MartianEntity extends PathfinderMob {
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 12.0f));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (level().isClientSide) {
+            return;
+        }
+        long now = level().getGameTime();
+        if (bornAt < 0) {
+            bornAt = now;
+        }
+        // Земные микробы: через microbeDays дней марсианин чахнет и умирает
+        if (now - bornAt >= WotwConfig.MICROBE_DAYS.get() * TICKS_PER_DAY && tickCount % SICK_INTERVAL == 0) {
+            hurt(damageSources().wither(), SICK_DAMAGE);
+        }
+    }
+
+    /** Отладка: состарить на ticks тиков. */
+    public void age(long ticks) {
+        bornAt = (bornAt < 0 ? level().getGameTime() : bornAt) - ticks;
     }
 
     /** Марсиане не уползают от своей ямы дальше нескольких блоков. */
@@ -73,6 +100,7 @@ public class MartianEntity extends PathfinderMob {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        tag.putLong("BornAt", bornAt);
         if (hasRestriction()) {
             tag.put("Home", NbtUtils.writeBlockPos(getRestrictCenter()));
         }
@@ -82,5 +110,8 @@ public class MartianEntity extends PathfinderMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         NbtUtils.readBlockPos(tag, "Home").ifPresent(this::setHome);
+        if (tag.contains("BornAt")) {
+            bornAt = tag.getLong("BornAt");
+        }
     }
 }

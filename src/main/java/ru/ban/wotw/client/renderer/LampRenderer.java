@@ -45,7 +45,7 @@ final class LampRenderer {
 
     static void render(TripodEntity tripod, float partialTick, PoseStack poseStack, MultiBufferSource buffers,
                        Vec3 origin, Vec3 camera, float night) {
-        if (night < LIT_THRESHOLD || tripod.isDowned()) {
+        if (night < LIT_THRESHOLD || tripod.isDowned() || tripod.isLifeless()) {
             return;
         }
         float strength = (night - LIT_THRESHOLD) / (1.0f - LIT_THRESHOLD);

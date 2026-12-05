@@ -65,7 +65,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
             drawWires(poseStack, wires, buffer, packedLight, packedOverlay, colour);
         }
         // Стёкла глаз: днём тёмные, в темноте — горящие фонари в полную яркость
-        boolean lit = night >= LampRenderer.LIT_THRESHOLD && !animatable.isDowned();
+        boolean lit = night >= LampRenderer.LIT_THRESHOLD && !animatable.isDowned() && !animatable.isLifeless();
         MeshAsset.Part glass = MeshAsset.TRIPOD.part(bone.getName() + (lit ? "#lamp" : "#eye"));
         if (glass != null) {
             drawPart(poseStack, glass, buffer, lit ? LightTexture.FULL_BRIGHT : packedLight, packedOverlay, colour);

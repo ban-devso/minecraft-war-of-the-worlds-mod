@@ -156,6 +156,21 @@ def ray_generator():
     return px
 
 
+def bleach(px):
+    """Трава, убитая микробами: белёсая, с серым налётом."""
+    out = []
+    for row in px:
+        line = []
+        for (r, g, b, a) in row:
+            if a == 0:
+                line.append((0, 0, 0, 0))
+            else:
+                v = min(255, int(200 + (r - 100) * 0.25))
+                line.append((v, v - 6, v - 10, a))
+        out.append(line)
+    return out
+
+
 def red_weed():
     """Красная трава: тонкие мясистые побеги кроваво-красного цвета, крестом."""
     px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
@@ -222,7 +237,9 @@ def main(assets):
         with open(f"{assets}/textures/particle/steam_{frame}.png", "wb") as f:
             f.write(png(steam_frame(frame)))
     for folder, name, fn in (("block", "black_powder", black_powder), ("block", "red_weed", red_weed),
-                             ("block", "red_weed_mat", red_weed_mat), ("item", "smoke_canister", smoke_canister),
+                             ("block", "red_weed_mat", red_weed_mat),
+                             ("block", "red_weed_bleached", lambda: bleach(red_weed())),
+                             ("block", "red_weed_mat_bleached", lambda: bleach(red_weed_mat())), ("item", "smoke_canister", smoke_canister),
                              ("item", "he_shell", lambda: shell((200, 50, 40))),
                              ("item", "shrapnel_shell", lambda: shell((230, 210, 90))),
                              ("item", "field_gun", field_gun), ("item", "joint_assembly", joint_assembly),

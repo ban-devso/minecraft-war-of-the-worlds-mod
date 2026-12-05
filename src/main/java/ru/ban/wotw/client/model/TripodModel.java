@@ -99,7 +99,7 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         if (tripod.grabPhase() != TentacleGrab.Phase.IDLE) {
             reachTentacle(tripod, bodyFrame, base, yaw);
         }
-        if (tripod.isDowned()) {
+        if (tripod.isDowned() || tripod.isLifeless()) {
             hangLimp(tripod, partialTick, bodyFrame, yaw);
         } else {
             braceHeatRayArm(tripod, partialTick);
@@ -115,7 +115,9 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
      * как бы ни лёг корпус. Цепочка выпрямляется, первый сегмент поворачивается вниз.
      */
     private void hangLimp(TripodEntity tripod, float partialTick, Matrix4f bodyFrame, float yaw) {
-        float fall = tripod.fallProgress(partialTick);
+        float fall = tripod.isDowned() ? tripod.fallProgress(partialTick) : 0.0f;
+        // У сбитой обмякание нарастает с падением, у мёртвой от микробов — сразу
+        float weight = tripod.isDowned() ? fall : 1.0f;
         Vec3 down = TripodFall.unrotate(new Vec3(0.0, -1.0, 0.0), tripod.fallDirection(), fall);
         Vec3 downModel = TripodGeometry.worldToModel(down.x, down.y, down.z, yaw);
         Vector3f downDir = new Vector3f((float) downModel.x, (float) downModel.y, (float) downModel.z).normalize();
@@ -123,10 +125,12 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
             GeoBone root = bone("tentacle_" + i);
             if (root != null) {
                 hangChain(new Matrix4f(bodyFrame).mul(local(root)), "tentacle_" + i + "_seg_", TENTACLE_SEGMENTS,
-                        downDir, fall);
+                        downDir, weight);
             }
         }
-        layLegs(tripod, fall, bodyFrame);
+        if (tripod.isDowned()) {
+            layLegs(tripod, fall, bodyFrame);
+        }
         GeoBone hood = bone("hood");
         if (hood == null) {
             return;
@@ -134,11 +138,11 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         Matrix4f hoodFrame = new Matrix4f(bodyFrame).mul(local(hood));
         GeoBone armRoot = bone("arm_l");
         if (armRoot != null) {
-            hangChain(new Matrix4f(hoodFrame).mul(local(armRoot)), "arm_l_seg_", ARM_SEGMENTS, downDir, fall);
+            hangChain(new Matrix4f(hoodFrame).mul(local(armRoot)), "arm_l_seg_", ARM_SEGMENTS, downDir, weight);
         }
         GeoBone shoulder = bone("heatray_shoulder");
         if (shoulder != null) {
-            hangChain(new Matrix4f(hoodFrame).mul(local(shoulder)), "heatray_seg_", HEAT_RAY_SEGMENTS, downDir, fall);
+            hangChain(new Matrix4f(hoodFrame).mul(local(shoulder)), "heatray_seg_", HEAT_RAY_SEGMENTS, downDir, weight);
         }
     }
 
