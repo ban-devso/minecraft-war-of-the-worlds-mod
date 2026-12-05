@@ -52,7 +52,8 @@ public final class CraterGenerator {
                 if (r <= 1.0) {
                     bowl(level, x, z, surface, r, dist, depth, random);
                 } else if (dist <= edge + rim) {
-                    mound(x, z, surface, (dist - edge) / rim, dist, random);
+                    mound(x, z, surface, (dist - edge) / rim, 1.0 + 2.5 * jag(Math.atan2(dz, dx) * 1.7 + 1.0),
+                            dist, random);
                 } else if (dist <= radius * EJECTA_REACH) {
                     outskirts(level, x, z, surface, dist / radius, dist, random);
                 }
@@ -103,9 +104,13 @@ public final class CraterGenerator {
                 : roll < 0.9 ? Blocks.TUFF.defaultBlockState() : Blocks.ROOTED_DIRT.defaultBlockState();
     }
 
-    /** Вал выброшенного грунта: выше у края, с булыжником и гравием. */
-    private void mound(int x, int z, int surface, double t, double order, RandomSource random) {
-        int height = (int) Math.round(3.2 * Math.pow(1.0 - t, 1.4) + random.nextDouble() * 0.9);
+    /**
+     * Вал выброшенного грунта: выше у края, плавно спадает наружу; высота меняется по
+     * направлению шумом, а не по столбцам — без частокола из одиночных столбиков.
+     */
+    private void mound(int x, int z, int surface, double t, double swell, double order, RandomSource random) {
+        double profile = 3.0 * swell * (1.0 - t * t) * (0.55 + 0.45 * Math.min(1.0, t * 3.0 + 0.4));
+        int height = (int) Math.round(Math.max(0.0, profile + random.nextDouble() * 0.5 - 0.25));
         for (int y = surface + 1; y <= surface + height; y++) {
             float roll = random.nextFloat();
             BlockState soil = roll < 0.35 ? Blocks.COARSE_DIRT.defaultBlockState()

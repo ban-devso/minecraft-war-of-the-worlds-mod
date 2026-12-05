@@ -45,6 +45,8 @@ public class CylinderEntity extends Entity {
     /** Разбег по горизонтали: старт должен быть в тикающих чанках у игрока, иначе цилиндр замрёт. */
     private static final double FALL_RUN = 90.0;
     private static final float REST_PITCH = 25.0f;
+    /** Низ цилиндра над дном воронки, блоки. */
+    private static final double BURY_LIFT = 0.5;
     private static final DustParticleOptions GREEN_TRAIL = new DustParticleOptions(new Vector3f(0.4f, 1.0f, 0.5f), 4.0f);
 
     private static final EntityDataAccessor<Byte> DATA_STATE =
@@ -214,8 +216,8 @@ public class CylinderEntity extends Entity {
     private void impact(ServerLevel level) {
         int radius = WotwConfig.CRATER_RADIUS.get();
         int depth = Math.max(3, Math.round(radius * 0.45f));
-        // Цилиндр ложится наклонно, наполовину в грунте посреди воронки
-        setPos(target.x, target.y - depth + RADIUS * 0.55, target.z);
+        // По роману цилиндр почти целиком зарыт: лежит наклонно на дне воронки, над краем — только верх
+        setPos(target.x, target.y - depth + BURY_LIFT, target.z);
         setXRot(REST_PITCH);
         setDeltaMovement(Vec3.ZERO);
         if (BlockEditBudget.mayGrief(level, this)) {
