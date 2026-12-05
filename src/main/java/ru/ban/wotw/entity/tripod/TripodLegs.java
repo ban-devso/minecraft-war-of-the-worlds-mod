@@ -21,6 +21,16 @@ public final class TripodLegs {
     private static final double LAG_SLOWDOWN = 6.0;
     private static final double LAG_STOP = 9.0;
     private static final double MAX_BODY_RISE = 0.35;
+    /** Доля разницы высот, которую корпус выбирает за тик: подъём плавный, без подпрыгиваний. */
+    private static final double BODY_FOLLOW = 0.12;
+    /**
+     * Стойка ниже предельной: колени согнуты, и ноге есть куда тянуться на ходу.
+     * Без неё нога в покое выпрямлена на 90 % и корпус идёт рывками «стоп — бросок».
+     */
+    public static final double STANCE_DROP = 2.0;
+    /** Стопа сначала отрывается, потом идёт вперёд и в конце опускается почти отвесно. */
+    private static final double SWING_START = 0.12;
+    private static final double SWING_END = 0.88;
     /** Низ корпуса держится над рельефом под ним хотя бы на столько блоков. */
     private static final double BODY_CLEARANCE = 1.5;
     /** Корпус держит ноги чуть короче предела, иначе проверка растяжения дрожит на границе. */
@@ -145,7 +155,7 @@ public final class TripodLegs {
             double vertical = Math.sqrt(Math.max(0.0, reach * reach - horizontal * horizontal));
             maxBase = Math.min(maxBase, support.y + TripodGeometry.ANKLE + vertical - TripodGeometry.HIP_HEIGHT);
         }
-        double desired = sum / feet.length - crouch;
+        double desired = sum / feet.length - crouch - STANCE_DROP;
         TripodTerrain.Surface under = TripodTerrain.sample(level, base.x, base.z);
         if (under != null) {
             desired = Math.max(desired, under.ground() + BODY_CLEARANCE - TripodGeometry.BODY_BOTTOM - crouch);
@@ -153,7 +163,10 @@ public final class TripodLegs {
         // Если зазор и длина ног спорят (навес, тонкая площадка), побеждают ноги:
         // корпус пройдёт сквозь навес, но машина не повиснет без опоры
         desired = Math.min(desired, maxBase);
-        return base.y + Mth.clamp(desired - base.y, -MAX_BODY_RISE, MAX_BODY_RISE);
+        double delta = desired - base.y;
+        // Вниз — сразу, сколько требуют ноги; вверх — с запаздыванием, как тяжёлый корпус
+        double next = base.y + (delta < 0.0 && base.y > maxBase ? delta : delta * BODY_FOLLOW);
+        return base.y + Mth.clamp(next - base.y, -MAX_BODY_RISE, MAX_BODY_RISE);
     }
 
     /** Ошибка ноги считается от выбранной точки опоры, а не от штатной. */
@@ -227,9 +240,10 @@ public final class TripodLegs {
     private void advanceStep() {
         stepTick++;
         float t = stepProgress();
-        double eased = t * t * (3.0 - 2.0 * t);
+        double swing = Mth.clamp((t - SWING_START) / (SWING_END - SWING_START), 0.0, 1.0);
+        double eased = swing * swing * (3.0 - 2.0 * swing);
         Vec3 flat = stepFrom.lerp(stepTo, eased);
-        feet[stepLeg] = flat.add(0.0, stepLift * Math.sin(Math.PI * t), 0.0);
+        feet[stepLeg] = flat.add(0.0, stepLift * Math.pow(Math.sin(Math.PI * t), 0.7), 0.0);
         if (stepTick >= stepTicks) {
             feet[stepLeg] = stepTo;
             stepLeg = -1;

@@ -243,6 +243,15 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private boolean smokeFromLeft;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
     private final Vec3[] footCurr = new Vec3[TripodGeometry.LEGS];
+    /** Сглаженная доля скорости от ног: корпус разгоняется и тормозит плавно. */
+    private double gaitFactor;
+    /** Скорость, с которой корпус хочет идти (без торможения ногами): по ней стопы выносятся вперёд. */
+    private Vec3 gaitIntent = Vec3.ZERO;
+    private static final double GAIT_ACCEL = 0.06;
+    private static final double GAIT_BRAKE = 0.3;
+    private float stepProgressPrev;
+    private float stepProgressCurr;
+    private int stepLegCurr = -1;
 
     public TripodEntity(EntityType<? extends TripodEntity> type, Level level) {
         super(type, level);
@@ -463,12 +472,14 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
         Player pilot = pilot();
         // Своя машина без пилота стоит; чужая идёт по навигации
+        gaitIntent = Vec3.ZERO;
         Vec3 motion = pilot != null ? pilotInput.steer(base, pilot) : owner != null ? Vec3.ZERO : steer(base);
         walked += motion.horizontalDistance();
         stride.tick(base);
         Vec3 moved = base.add(motion);
         int stepping = legs.steppingLeg();
-        legs.tick(level(), moved, getYRot(), motion);
+        legs.tick(level(), moved, getYRot(), motion.horizontalDistanceSqr() > gaitIntent.horizontalDistanceSqr()
+                ? motion : gaitIntent);
         if (stepping >= 0 && legs.steppingLeg() != stepping) {
             stomp((ServerLevel) level(), stepping);
         }
@@ -620,9 +631,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         yHeadRot = yaw + hoodRelative;
 
         double alignment = Math.cos(Mth.wrapDegrees(targetYaw - yaw) * Mth.DEG_TO_RAD);
-        double speed = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * stride.speedModifier() * (1.0 - 0.8 * sickness())
-                * Math.max(0.0, alignment) * legs.speedFactor(base, yaw) * (isLimping() ? LIMP_SPEED : 1.0);
-        return TripodGeometry.forward(yaw).scale(Math.min(speed, distance));
+        double intent = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * stride.speedModifier() * (1.0 - 0.8 * sickness())
+                * Math.max(0.0, alignment) * (isLimping() ? LIMP_SPEED : 1.0);
+        gaitIntent = TripodGeometry.forward(yaw).scale(Math.min(intent, distance));
+        return TripodGeometry.forward(yaw).scale(Math.min(intent * gaitFactor(base, yaw), distance));
     }
 
     /**
@@ -637,9 +649,17 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         yHeadRot = yaw + hoodRelative;
         double alignment = throttle > 0 ? Math.max(0.0, Math.cos(Mth.wrapDegrees(targetYaw - yaw) * Mth.DEG_TO_RAD))
                 : 1.0;
-        double speed = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * alignment * legs.speedFactor(base, yaw)
-                * (isLimping() ? LIMP_SPEED : 1.0) * throttle;
-        return TripodGeometry.forward(yaw).scale(speed);
+        double intent = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * alignment * (isLimping() ? LIMP_SPEED : 1.0)
+                * throttle;
+        gaitIntent = TripodGeometry.forward(yaw).scale(intent);
+        return gaitIntent.scale(gaitFactor(base, yaw));
+    }
+
+    /** Разгон медленный, торможение быстрое: ноги не перетягиваются, а корпус не дёргается. */
+    private double gaitFactor(Vec3 base, float yaw) {
+        double raw = legs.speedFactor(base, yaw);
+        gaitFactor = raw < gaitFactor ? Math.max(raw, gaitFactor - GAIT_BRAKE) : Math.min(raw, gaitFactor + GAIT_ACCEL);
+        return gaitFactor;
     }
 
     /** Стоя на месте, разворачивает корпус, если цель вне поворота колпака. */
@@ -670,6 +690,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     }
 
     private void tickClientFeet() {
+        int leg = entityData.get(DATA_STEP_LEG);
+        float progress = entityData.get(DATA_STEP_PROGRESS);
+        stepProgressPrev = leg == stepLegCurr ? stepProgressCurr : 0.0f;
+        stepProgressCurr = progress;
+        stepLegCurr = leg;
         for (int i = 0; i < TripodGeometry.LEGS; i++) {
             Vec3 current = syncedFoot(i);
             footPrev[i] = footCurr[i] != null ? footCurr[i] : current;
@@ -707,6 +732,14 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     public float stepProgress() {
         return entityData.get(DATA_STEP_PROGRESS);
+    }
+
+    /** Фаза шага, сглаженная между тиками (клиент): качка корпуса без ступенек 20 Гц. */
+    public float stepProgress(float partialTick) {
+        if (!level().isClientSide || stepLegCurr != steppingLeg()) {
+            return stepProgress();
+        }
+        return Mth.lerp(partialTick, stepProgressPrev, stepProgressCurr);
     }
 
     private void syncGrab() {

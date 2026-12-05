@@ -18,6 +18,7 @@ import ru.ban.wotw.WotwMod;
  * Кадры для проверки облика без человека у экрана (только с -Dwotw.devshots=true).
  * Скрипт кладёт в каталог игры файл devshot.txt с именем кадра (и словом gui,
  * если интерфейс нужен в кадре); клиент прячет интерфейс, снимает кадр в screenshots/<имя>.png и удаляет запрос.
+ * «имя nogui N K» — серия из N кадров через каждые K кадров рендера: <имя>_00.png … (проверка движения).
  */
 @EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
 public final class DevShots {
@@ -32,6 +33,9 @@ public final class DevShots {
     private static String pending;
     private static int frames;
     private static boolean hadGui;
+    private static int burstLeft;
+    private static int burstEvery = 1;
+    private static int burstIndex;
 
     private DevShots() {
     }
@@ -54,7 +58,10 @@ public final class DevShots {
             hadGui = mc.options.hideGui;
             // «имя gui» — кадр с интерфейсом (проверка HUD)
             mc.options.hideGui = !(words.length > 1 && words[1].equals("gui"));
-        } catch (IOException e) {
+            burstLeft = words.length > 2 ? Integer.parseInt(words[2]) : 0;
+            burstEvery = words.length > 3 ? Math.max(1, Integer.parseInt(words[3])) : 1;
+            burstIndex = 0;
+        } catch (IOException | RuntimeException e) {
             WotwMod.LOGGER.warn("devshot request failed", e);
         }
     }
@@ -117,8 +124,21 @@ public final class DevShots {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        Screenshot.grab(mc.gameDirectory, pending + ".png", mc.getMainRenderTarget(),
-                message -> WotwMod.LOGGER.info("devshot {}: {}", pending, message.getString()));
+        if (burstLeft > 0) {
+            if ((frames - SETTLE_FRAMES) % burstEvery != 0) {
+                return;
+            }
+            String name = String.format("%s_%02d.png", pending, burstIndex++);
+            Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), message -> { });
+            if (--burstLeft > 0) {
+                return;
+            }
+            // Готовность серии — пустой кадр с исходным именем
+            Screenshot.grab(mc.gameDirectory, pending + ".png", mc.getMainRenderTarget(), message -> { });
+        } else {
+            Screenshot.grab(mc.gameDirectory, pending + ".png", mc.getMainRenderTarget(),
+                    message -> WotwMod.LOGGER.info("devshot {}: {}", pending, message.getString()));
+        }
         mc.options.hideGui = hadGui;
         pending = null;
     }

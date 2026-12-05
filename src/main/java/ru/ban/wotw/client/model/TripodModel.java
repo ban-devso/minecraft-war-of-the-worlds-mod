@@ -59,9 +59,9 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         if (root == null || body == null) {
             return;
         }
-        applySway(tripod, body);
-
         float partialTick = state.getPartialTick();
+        applySway(tripod, body, partialTick);
+
         float yaw = Mth.rotLerp(partialTick, tripod.yBodyRotO, tripod.yBodyRot);
         GeoBone hood = bone("hood");
         if (hood != null) {
@@ -281,7 +281,7 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         return new Vec3(p.x, p.y, p.z);
     }
 
-    private void applySway(TripodEntity tripod, GeoBone body) {
+    private void applySway(TripodEntity tripod, GeoBone body, float partialTick) {
         int leg = tripod.steppingLeg();
         if (leg < 0) {
             setRotation(body, new Vector3f());
@@ -290,7 +290,9 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         double angle = Math.toRadians(TripodGeometry.LEG_OFFSET_DEG) + LEG_SPACING_RAD * leg;
         float dx = (float) Math.sin(angle);
         float dz = (float) -Math.cos(angle);
-        float amount = Mth.sin(tripod.stepProgress() * Mth.PI) * SWAY_RAD;
+        // Корпус «валится» на поднятую ногу и выпрямляется, когда она встаёт на землю
+        float t = tripod.stepProgress(partialTick);
+        float amount = Mth.sin(t * Mth.PI) * (1.0f - 0.3f * t) * SWAY_RAD;
         Quaternionf tilt = new Quaternionf().rotationAxis(amount, dz, 0.0f, -dx);
         setRotation(body, LegIk.toEulerZyx(tilt, new Vector3f()));
     }
