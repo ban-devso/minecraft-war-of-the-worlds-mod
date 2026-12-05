@@ -322,7 +322,8 @@ def cage_bones():
             cubes.append(centered([cx, ry, cz + pz], [2 * half, bar, bar], "cage"))
         for px in (-half, half):
             cubes.append(centered([cx + px, ry, cz], [bar, bar, 2 * half], "cage"))
-    bones = [bone("cage", [cx, 128, cz], "body", cubes)]
+    # Клетка висит на колпаке: поворачивается вместе с ним и у пилота всегда за спиной
+    bones = [bone("cage", [cx, 128, cz], "hood", cubes)]
     for s, (sx, sz) in enumerate(((-3.5, -3.5), (3.5, -3.5), (-3.5, 3.5), (3.5, 3.5))):
         bones.append(bone(f"seat_{s}", [cx + sx, y0 + 1, cz + sz], "cage"))
     return bones

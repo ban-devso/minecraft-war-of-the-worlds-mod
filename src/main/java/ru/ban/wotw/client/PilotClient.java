@@ -17,6 +17,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -124,6 +125,16 @@ public final class PilotClient {
     static void onScroll(InputEvent.MouseScrollingEvent event) {
         if (piloted() != null && event.getScrollDeltaY() != 0.0) {
             cycleWeapon(event.getScrollDeltaY() > 0 ? -1 : 1);
+            event.setCanceled(true);
+        }
+    }
+
+    /** Пленников в клетке пилот из кабины не видит: клетка за спиной, экран их не показывает. */
+    @SubscribeEvent
+    static void onRenderLiving(RenderLivingEvent.Pre<?, ?> event) {
+        TripodEntity tripod = piloted();
+        if (tripod != null && event.getEntity().getVehicle() == tripod && !tripod.isPilot(event.getEntity())
+                && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
             event.setCanceled(true);
         }
     }

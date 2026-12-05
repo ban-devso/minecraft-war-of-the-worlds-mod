@@ -213,7 +213,7 @@ public final class TentacleGrab {
     public Vec3 passengerPosition(Entity passenger, int seat, float liftProgress, Vec3 start) {
         Vec3 seatPos = TripodGeometry.modelPoint(owner.position(),
                 TripodGeometry.CAGE_SEATS_PX.get(Math.min(seat, TripodGeometry.CAGE_SEATS_PX.size() - 1)),
-                owner.yBodyRot);
+                owner.yHeadRot);
         if (liftProgress < 1.0f) {
             float t = liftProgress * liftProgress * (3 - 2 * liftProgress);
             return start.lerp(seatPos, t);

@@ -19,6 +19,7 @@ import ru.ban.wotw.client.model.MeshAsset;
 import ru.ban.wotw.client.model.TripodModel;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodFall;
+import ru.ban.wotw.weapon.TentacleGrab;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
@@ -36,6 +37,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     /** Низ мира в пространстве модели и доля падения: по ним свисают провода. */
     private final Vector3f droop = new Vector3f();
     private float droopWeight;
+    /** Отрисовка для пилота в виде из кабины: только ноги и хватающее щупальце. */
+    private boolean cockpit;
+    private String grabbingTentacle;
 
     public TripodRenderer(EntityRendererProvider.Context context) {
         super(context, new TripodModel());
@@ -47,7 +51,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     @Override
     public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight,
                                   int packedOverlay, int colour) {
-        if (bone.isHidden()) {
+        if (bone.isHidden() || cockpit && !visibleFromCockpit(bone.getName())) {
             return;
         }
         MeshAsset.Part part = MeshAsset.TRIPOD.part(bone.getName());
@@ -96,6 +100,17 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
         }
     }
 
+    /**
+     * Из кабины (экран) видны только ноги и щупальце, которое сейчас хватает;
+     * колпак, корпус, клетка, руки и провода не заслоняют обзор.
+     */
+    private boolean visibleFromCockpit(String bone) {
+        if (bone.startsWith("leg_")) {
+            return true;
+        }
+        return grabbingTentacle != null && bone.startsWith(grabbingTentacle);
+    }
+
     private static void drawPart(PoseStack poseStack, MeshAsset.Part part, VertexConsumer buffer, int light,
                                  int overlay, int colour) {
         MeshAsset.draw(poseStack, part, buffer, light, overlay, colour);
@@ -106,8 +121,10 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
                        MultiBufferSource bufferSource, int packedLight) {
         night = LampRenderer.nightFactor(tripod, partialTick);
         // Пилот в виде из колпака смотрит на «экран»: своя машина не рисуется, ничто не заслоняет обзор
-        boolean cockpit = PilotClient.piloted() == tripod
+        cockpit = PilotClient.piloted() == tripod
                 && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        grabbingTentacle = tripod.grabPhase() != TentacleGrab.Phase.IDLE
+                ? "tentacle_" + tripod.grabTentacle() + "_seg_" : null;
         boolean falling = tripod.isDowned();
         droopWeight = 0.0f;
         if (falling) {
@@ -128,9 +145,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
                     (float) TripodFall.angle(tripod.fallProgress(partialTick)), (float) axis.x, 0.0f, (float) axis.z));
             poseStack.translate(0.0f, -pivot, 0.0f);
         }
-        if (!cockpit) {
-            super.render(tripod, entityYaw, partialTick, poseStack, bufferSource, packedLight);
-        }
+        super.render(tripod, entityYaw, partialTick, poseStack, bufferSource, packedLight);
         if (falling) {
             poseStack.popPose();
             return;
@@ -138,8 +153,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
         Vec3 camera = entityRenderDispatcher.camera.getPosition();
         LampRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 night);
-        // Без отрисовки модели кость дула не обновлялась — берём дуло по геометрии
-        Vec3 muzzle = cockpit ? null : ((TripodModel) getGeoModel()).renderedMuzzle();
+        Vec3 muzzle = ((TripodModel) getGeoModel()).renderedMuzzle();
         HeatRayRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 muzzle);
     }
