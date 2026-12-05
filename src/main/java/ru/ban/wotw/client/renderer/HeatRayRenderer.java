@@ -42,7 +42,7 @@ final class HeatRayRenderer {
     private static final float CORE_WIDTH = 0.35f;
     private static final float GLOW_WIDTH = 1.6f;
     /** Половина ширины ядра в радианах угла зрения, ниже которой луч не сужается. */
-    private static final double MIN_ANGULAR_HALF_WIDTH = 0.004;
+    private static final double MIN_ANGULAR_HALF_WIDTH = 0.006;
     private static final float GHOST_ALPHA = 0.55f;
     private static final float VISIBLE_ALPHA = 1.0f;
     /** За столько тиков луч дотягивается от дула до цели. */
@@ -130,7 +130,8 @@ final class HeatRayRenderer {
         if (side.lengthSqr() < 1.0e-8) {
             side = dir.cross(new Vec3(0.0, 1.0, 0.0));
         }
-        double width = Math.max(halfWidth, toEye.length() * MIN_ANGULAR_HALF_WIDTH * halfWidth / CORE_WIDTH);
+        double scale = Math.max(1.0, toEye.length() * MIN_ANGULAR_HALF_WIDTH / (CORE_WIDTH * 0.5));
+        double width = halfWidth * scale;
         return side.normalize().scale(width);
     }
 
