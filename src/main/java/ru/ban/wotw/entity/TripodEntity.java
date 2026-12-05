@@ -13,6 +13,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -44,6 +45,7 @@ import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodLegs;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.weapon.Ballistics;
+import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.weapon.HeatRay;
 import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -69,6 +71,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final double RENDER_DISTANCE_BLOCKS = 256.0;
     private static final float TURN_RATE = 2.5f;
     private static final int ULLA_COOLDOWN = 200;
+    /** Позванные отвечают своим «улла» не сразу, вразнобой. */
+    private static final int ULLA_ANSWER_MIN = 20;
+    private static final int ULLA_ANSWER_SPREAD = 40;
+    private static final int AMBIENT_INTERVAL = 240;
     private static final float HOOD_TURN_RATE = 4.0f;
     private static final float HOOD_MAX_YAW = 120.0f;
     private static final float HOOD_AIM_TOLERANCE = 10.0f;
@@ -129,6 +135,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     private double walked;
     private int nextUllaTick;
+    private int ullaAnswerTick = -1;
     private boolean smokeFromLeft;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
     private final Vec3[] footCurr = new Vec3[TripodGeometry.LEGS];
@@ -236,8 +243,14 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         super.setTarget(target);
         if (target != null && target != previous && !level().isClientSide && tickCount >= nextUllaTick) {
             nextUllaTick = tickCount + ULLA_COOLDOWN;
+            ulla();
             callOthers(target);
         }
+    }
+
+    private void ulla() {
+        level().playSound(null, getX(), getY() + TripodGeometry.EYE_HEIGHT, getZ(), WotwSounds.TRIPOD_ULLA.get(),
+                getSoundSource(), 1.0f, 0.9f + random.nextFloat() * 0.2f);
     }
 
     private void callOthers(LivingEntity target) {
@@ -245,6 +258,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         for (TripodEntity other : level().getEntitiesOfClass(TripodEntity.class, getBoundingBox().inflate(radius),
                 t -> t != this && t.isAlive() && t.getTarget() == null)) {
             other.nextUllaTick = other.tickCount + ULLA_COOLDOWN;
+            other.ullaAnswerTick = other.tickCount + ULLA_ANSWER_MIN + random.nextInt(ULLA_ANSWER_SPREAD);
             other.setTarget(target);
         }
     }
@@ -277,6 +291,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (tickCount == ullaAnswerTick) {
+            ulla();
+        }
         // Цель, переданная сигналом «улла», не ведётся целевой задачей — сбрасываем сами
         LivingEntity target = getTarget();
         if (target != null && (!target.isAlive() || target.isRemoved() || target.getVehicle() instanceof TripodEntity)) {
@@ -617,6 +634,31 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     }
 
     /** Позиция приходит каждый тик, сглаживает её интерполяция рендера. */
+    /** Центр колена по хитбоксу ноги: и на сервере, и на клиенте. */
+    public Vec3 kneePosition(int leg) {
+        return legParts[leg][THIGH_PARTS].getBoundingBox().getCenter();
+    }
+
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return WotwSounds.TRIPOD_AMBIENT.get();
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+        return AMBIENT_INTERVAL;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return WotwSounds.TRIPOD_HURT.get();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return WotwSounds.TRIPOD_DEATH.get();
+    }
+
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
         super.lerpTo(x, y, z, yRot, xRot, 1);
@@ -672,9 +714,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     @Override
     public AABB getBoundingBoxForCulling() {
-        return getBoundingBox()
+        AABB box = getBoundingBox()
                 .inflate(RENDER_RADIUS, 0.0, RENDER_RADIUS)
                 .expandTowards(0.0, RENDER_HEIGHT - HEIGHT, 0.0);
+        // Луч виден, даже когда сама машина вне кадра
+        return beamState() == HeatRay.State.FIRING ? box.minmax(new AABB(beamEnd(), beamEnd())) : box;
     }
 
     @Override

@@ -1,6 +1,9 @@
 package ru.ban.wotw.datagen;
 
+import java.util.function.Supplier;
+
 import net.minecraft.data.PackOutput;
+import net.minecraft.sounds.SoundEvent;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageType;
@@ -10,6 +13,7 @@ import ru.ban.wotw.WotwDamageTypes;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.WotwMod;
+import ru.ban.wotw.WotwSounds;
 
 /** Обе локали в одной таблице, чтобы ключи не расходились. */
 final class WotwLanguageProvider extends LanguageProvider {
@@ -39,6 +43,15 @@ final class WotwLanguageProvider extends LanguageProvider {
                 "%1$s сожжён тепловым лучом: %2$s");
         addDeath(WotwDamageTypes.BLACK_SMOKE, "%1$s choked on the Black Smoke of %2$s",
                 "%1$s задохнулся в чёрном дыме: %2$s");
+
+        addSubtitle(WotwSounds.TRIPOD_ULLA, "Tripod hoots: Ulla!", "Триножник воет: «Улла!»");
+        addSubtitle(WotwSounds.TRIPOD_DEATH, "Tripod wails and dies", "Триножник воет и замирает");
+        addSubtitle(WotwSounds.TRIPOD_STEP, "Tripod steps", "Шаг триножника");
+        addSubtitle(WotwSounds.TRIPOD_STEAM, "Steam hisses", "Шипит пар");
+        addSubtitle(WotwSounds.TRIPOD_HURT, "Tripod armour rings", "Звенит броня триножника");
+        addSubtitle(WotwSounds.TRIPOD_AMBIENT, "Tripod creaks", "Скрипит триножник");
+        addSubtitle(WotwSounds.HEAT_RAY_CHARGE, "Heat-Ray charges", "Заряжается тепловой луч");
+        addSubtitle(WotwSounds.HEAT_RAY_LOOP, "Heat-Ray hums", "Гудит тепловой луч");
 
         addConfig("title", "War of the Worlds", "Война миров");
         addConfig("world", "World", "Мир");
@@ -72,8 +85,9 @@ final class WotwLanguageProvider extends LanguageProvider {
         addConfig("player", "Player", "Игрок");
         addConfig("fieldGunReloadTicks", "Field gun reload, ticks", "Перезарядка пушки, тиков");
         addConfig("handHeatRayRange", "Hand Heat-Ray range", "Дальность ручного луча");
-        addConfig("visibleBeam", "Visible Heat-Ray beam", "Видимый тепловой луч");
+        addConfig("visibleBeam", "Bright Heat-Ray beam", "Яркий тепловой луч");
         addConfig("steamParticles", "Joint steam", "Пар из суставов");
+        addConfig("cameraShake", "Camera shake from steps", "Тряска камеры от шагов");
         addConfig("pilotHud", "Pilot HUD", "HUD пилота");
         addConfig("thirdPersonDistance", "Third-person distance", "Дистанция камеры от третьего лица");
     }
@@ -86,6 +100,10 @@ final class WotwLanguageProvider extends LanguageProvider {
         String key = "death.attack." + WotwDamageTypes.msgId(type);
         add(key, english, russianText);
         add(key + ".player", english, russianText);
+    }
+
+    private void addSubtitle(Supplier<SoundEvent> event, String english, String russianText) {
+        add(WotwSoundProvider.subtitle(event), english, russianText);
     }
 
     private void addConfig(String key, String english, String russianText) {

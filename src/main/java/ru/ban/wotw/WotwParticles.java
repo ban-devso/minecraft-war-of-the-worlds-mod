@@ -15,6 +15,10 @@ public final class WotwParticles {
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLACK_SMOKE =
             PARTICLES.register("black_smoke", () -> new SimpleParticleType(true));
 
+    /** Бледно-зелёный пар из суставов; рождается на клиенте по шагам. */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STEAM =
+            PARTICLES.register("steam", () -> new SimpleParticleType(true));
+
     private WotwParticles() {
     }
 

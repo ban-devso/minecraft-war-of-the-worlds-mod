@@ -12,6 +12,7 @@ import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import ru.ban.wotw.client.particle.BlackSmokeParticle;
+import ru.ban.wotw.client.particle.SteamParticle;
 import ru.ban.wotw.client.renderer.TripodRenderer;
 import ru.ban.wotw.config.WotwClientConfig;
 
@@ -32,5 +33,6 @@ public final class WotwModClient {
     @SubscribeEvent
     static void onRegisterParticles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(WotwParticles.BLACK_SMOKE.get(), BlackSmokeParticle.Provider::new);
+        event.registerSpriteSet(WotwParticles.STEAM.get(), SteamParticle.Provider::new);
     }
 }

@@ -1,0 +1,114 @@
+{
+  "heat_ray.charge": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "wotw:heat_ray/charge"
+      }
+    ],
+    "subtitle": "subtitles.wotw.heat_ray.charge"
+  },
+  "heat_ray.loop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "wotw:heat_ray/loop"
+      }
+    ],
+    "subtitle": "subtitles.wotw.heat_ray.loop"
+  },
+  "tripod.ambient": {
+    "sounds": [
+      {
+        "attenuation_distance": 48,
+        "name": "wotw:tripod/ambient1"
+      },
+      {
+        "attenuation_distance": 48,
+        "name": "wotw:tripod/ambient2"
+      }
+    ],
+    "subtitle": "subtitles.wotw.tripod.ambient"
+  },
+  "tripod.death": {
+    "sounds": [
+      {
+        "attenuation_distance": 320,
+        "name": "wotw:tripod/ulla_death",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.wotw.tripod.death"
+  },
+  "tripod.hurt": {
+    "sounds": [
+      {
+        "attenuation_distance": 48,
+        "name": "wotw:tripod/hurt1"
+      },
+      {
+        "attenuation_distance": 48,
+        "name": "wotw:tripod/hurt2"
+      }
+    ],
+    "subtitle": "subtitles.wotw.tripod.hurt"
+  },
+  "tripod.steam": {
+    "sounds": [
+      {
+        "attenuation_distance": 32,
+        "name": "wotw:tripod/steam1"
+      },
+      {
+        "attenuation_distance": 32,
+        "name": "wotw:tripod/steam2"
+      },
+      {
+        "attenuation_distance": 32,
+        "name": "wotw:tripod/steam3"
+      }
+    ],
+    "subtitle": "subtitles.wotw.tripod.steam"
+  },
+  "tripod.step": {
+    "sounds": [
+      {
+        "attenuation_distance": 96,
+        "name": "wotw:tripod/step1"
+      },
+      {
+        "attenuation_distance": 96,
+        "name": "wotw:tripod/step2"
+      },
+      {
+        "attenuation_distance": 96,
+        "name": "wotw:tripod/step3"
+      },
+      {
+        "attenuation_distance": 96,
+        "name": "wotw:tripod/step4"
+      }
+    ],
+    "subtitle": "subtitles.wotw.tripod.step"
+  },
+  "tripod.ulla": {
+    "sounds": [
+      {
+        "attenuation_distance": 320,
+        "name": "wotw:tripod/ulla1",
+        "stream": true
+      },
+      {
+        "attenuation_distance": 320,
+        "name": "wotw:tripod/ulla2",
+        "stream": true
+      },
+      {
+        "attenuation_distance": 320,
+        "name": "wotw:tripod/ulla3",
+        "stream": true
+      }
+    ],
+    "subtitle": "subtitles.wotw.tripod.ulla"
+  }
+}

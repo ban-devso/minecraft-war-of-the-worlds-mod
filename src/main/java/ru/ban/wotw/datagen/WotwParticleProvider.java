@@ -17,5 +17,6 @@ final class WotwParticleProvider extends ParticleDescriptionProvider {
     protected void addDescriptions() {
         // Ванильные кадры дыма в обратном порядке: клуб рассеивается
         spriteSet(WotwParticles.BLACK_SMOKE.get(), ResourceLocation.withDefaultNamespace("generic"), GENERIC_FRAMES, true);
+        spriteSet(WotwParticles.STEAM.get(), ResourceLocation.withDefaultNamespace("generic"), GENERIC_FRAMES, true);
     }
 }

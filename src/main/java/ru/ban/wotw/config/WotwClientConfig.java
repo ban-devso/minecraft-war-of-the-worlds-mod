@@ -7,12 +7,16 @@ public final class WotwClientConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.BooleanValue VISIBLE_BEAM = BUILDER
-            .comment("Рисовать тепловой луч ярким лучом (в романе он почти невидим)")
+            .comment("Яркий тепловой луч (по умолчанию призрачный: в романе он почти невидим)")
             .define("visibleBeam", false);
 
     public static final ModConfigSpec.BooleanValue STEAM_PARTICLES = BUILDER
             .comment("Зелёный пар из суставов на каждом шаге")
             .define("steamParticles", true);
+
+    public static final ModConfigSpec.DoubleValue CAMERA_SHAKE = BUILDER
+            .comment("Сила тряски камеры от шагов триножника рядом (0 — выключено)")
+            .defineInRange("cameraShake", 1.0, 0.0, 2.0);
 
     public static final ModConfigSpec.BooleanValue PILOT_HUD = BUILDER
             .comment("Показывать HUD пилота в виде из колпака")
