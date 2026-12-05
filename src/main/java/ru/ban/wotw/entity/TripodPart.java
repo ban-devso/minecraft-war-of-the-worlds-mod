@@ -3,7 +3,10 @@ package ru.ban.wotw.entity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
@@ -69,6 +72,12 @@ public class TripodPart extends PartEntity<TripodEntity> {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         return !isInvulnerableTo(source) && getParent().hurtPart(this, source, amount);
+    }
+
+    /** ПКМ по любой части — по машине целиком (ремонт деталью). */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        return getParent().interact(player, hand);
     }
 
     @Override

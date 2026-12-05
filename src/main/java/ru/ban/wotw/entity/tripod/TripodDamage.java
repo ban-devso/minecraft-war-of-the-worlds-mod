@@ -62,6 +62,10 @@ public final class TripodDamage {
         return count;
     }
 
+    public void repairLeg(int leg) {
+        legHealth[leg] = LEG_MAX_HEALTH;
+    }
+
     public void damageLeg(int leg, float amount) {
         legHealth[leg] = Math.max(0.0f, legHealth[leg] - amount);
     }

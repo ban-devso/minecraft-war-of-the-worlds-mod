@@ -26,6 +26,9 @@ public final class WotwCreativeTabs {
                         output.accept(WotwItems.FIELD_GUN.get());
                         output.accept(WotwItems.HE_SHELL.get());
                         output.accept(WotwItems.SHRAPNEL_SHELL.get());
+                        output.accept(WotwItems.JOINT_ASSEMBLY.get());
+                        output.accept(WotwItems.ARMOR_PLATE.get());
+                        output.accept(WotwItems.RAY_GENERATOR.get());
                     })
                     .build());
 

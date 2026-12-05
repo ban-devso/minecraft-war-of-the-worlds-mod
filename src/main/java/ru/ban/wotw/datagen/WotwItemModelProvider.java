@@ -18,5 +18,8 @@ final class WotwItemModelProvider extends ItemModelProvider {
         basicItem(WotwItems.FIELD_GUN.get());
         basicItem(WotwItems.HE_SHELL.get());
         basicItem(WotwItems.SHRAPNEL_SHELL.get());
+        basicItem(WotwItems.JOINT_ASSEMBLY.get());
+        basicItem(WotwItems.ARMOR_PLATE.get());
+        basicItem(WotwItems.RAY_GENERATOR.get());
     }
 }

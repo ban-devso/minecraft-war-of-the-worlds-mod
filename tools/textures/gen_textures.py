@@ -106,6 +106,56 @@ def field_gun():
     return px
 
 
+def joint_assembly():
+    """Суставной узел: шар шарнира в обойме с двумя проушинами."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 3.6:
+                k = 1.15 - 0.12 * math.hypot(x - 6.3, y - 6.3)
+                px[y][x] = tuple(min(255, int(c * k)) for c in (150, 154, 160)) + (255,)
+            elif d < 5.2:
+                px[y][x] = (70, 73, 80, 255)
+            elif abs(x - y) < 1.6 and d < 7.6:
+                px[y][x] = (96, 100, 108, 255)
+    return px
+
+
+def armor_plate():
+    """Бронеплита: выпуклый лист с заклёпками по краю."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for y in range(2, 14):
+        for x in range(1, 15):
+            edge = min(x - 1, 14 - x, y - 2, 13 - y)
+            k = 0.75 + 0.06 * edge + 0.05 * (noise(x, y, 11) - 0.5)
+            c = (126, 130, 137)
+            if edge == 0:
+                c = (64, 66, 72)
+            elif edge == 1 and (x + y) % 3 == 0:
+                c = (180, 184, 190)
+            px[y][x] = tuple(min(255, int(ch * k)) for ch in c) + (255,)
+    return px
+
+
+def ray_generator():
+    """Генератор луча: цилиндр-камера с зелёной линзой."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for y in range(3, 13):
+        for x in range(2, 11):
+            k = 0.7 + 0.5 * math.sin(math.pi * (y - 3) / 9)
+            px[y][x] = tuple(min(255, int(c * k)) for c in (120, 124, 130)) + (255,)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            d = math.hypot(x - 11.5, y - 7.5)
+            if d < 3.2:
+                g = 1 - d / 3.2
+                px[y][x] = (int(40 + 150 * g), int(140 + 115 * g), int(70 + 130 * g), 255)
+            elif d < 4.2 and x > 9:
+                px[y][x] = (56, 58, 63, 255)
+    return px
+
+
 STEAM_SIZE = 32
 STEAM_FRAMES = 8
 
@@ -146,7 +196,8 @@ def main(assets):
     for folder, name, fn in (("block", "black_powder", black_powder), ("item", "smoke_canister", smoke_canister),
                              ("item", "he_shell", lambda: shell((200, 50, 40))),
                              ("item", "shrapnel_shell", lambda: shell((230, 210, 90))),
-                             ("item", "field_gun", field_gun)):
+                             ("item", "field_gun", field_gun), ("item", "joint_assembly", joint_assembly),
+                             ("item", "armor_plate", armor_plate), ("item", "ray_generator", ray_generator)):
         os.makedirs(f"{assets}/textures/{folder}", exist_ok=True)
         with open(f"{assets}/textures/{folder}/{name}.png", "wb") as f:
             f.write(png(fn()))

@@ -2,6 +2,7 @@ package ru.ban.wotw.entity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -9,6 +10,11 @@ import org.joml.Vector3f;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import ru.ban.wotw.item.RepairPartItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -88,11 +94,21 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private static final double CRUSH_TO = 32.0;
     private static final double CRUSH_HALF_WIDTH = 4.0;
     private static final String TAG_DOWNED = "Downed";
+    private static final String TAG_OWNER = "Owner";
+    private static final String TAG_RAY_BROKEN = "RayBroken";
+    /** Корпус нужно починить хотя бы до этой доли, чтобы машина встала. */
+    public static final float RISE_HEALTH_FRACTION = 0.5f;
+    private static final float PLATE_REPAIR = 150.0f;
     /** Ночью вплотную машина замечает и без света. */
     private static final double CLOSE_SIGHT = 8.0;
     /** Сколько машина помнит цель, ушедшую из луча. */
     private static final int MEMORY_TICKS = 100;
     private static final String TAG_FALL_DIR = "FallDir";
+    public static final String KEY_STATUS = "message.wotw.repair.status";
+    public static final String KEY_RISING = "message.wotw.repair.rising";
+    public static final String KEY_NOT_NEEDED = "message.wotw.repair.not_needed";
+    public static final String KEY_RAY_BROKEN = "message.wotw.repair.ray_broken";
+    public static final String KEY_RAY_OK = "message.wotw.repair.ray_ok";
     private static final String TAG_FALL_PIVOT = "FallPivot";
     private static final float HOOD_TURN_RATE = 4.0f;
     private static final float HOOD_MAX_YAW = 120.0f;
@@ -146,6 +162,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     /** Куда падает машина: горизонтальное направление (x, z); y — высота оси над основанием (уровень земли). */
     private static final EntityDataAccessor<Vector3f> DATA_FALL_DIR =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Boolean> DATA_RAY_BROKEN =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BOOLEAN);
     /** Доля прочности каждой ноги для HUD игрока. */
     private static final List<EntityDataAccessor<Float>> DATA_LEG_HEALTH = List.of(
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT),
@@ -170,6 +188,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private int nextUllaTick;
     private int ullaAnswerTick = -1;
     private boolean downed;
+    private boolean rising;
+    private UUID owner;
     private int targetSeenTick;
     private int fallTicks;
     private boolean smokeFromLeft;
@@ -253,6 +273,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         builder.define(DATA_STEP_LEG, (byte) -1);
         builder.define(DATA_STEP_PROGRESS, 0.0f);
         builder.define(DATA_FALL, 0.0f);
+        builder.define(DATA_RAY_BROKEN, false);
         builder.define(DATA_FALL_DIR, new Vector3f(0.0f, 0.0f, 1.0f));
         for (EntityDataAccessor<Float> leg : DATA_LEG_HEALTH) {
             builder.define(leg, 1.0f);
@@ -332,6 +353,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         if (!level().isClientSide && isNoAi() && !downed) {
             standStill();
         }
+        if (!level().isClientSide) {
+            // Прочность ног нужна HUD и у сбитой машины, у которой шаг ИИ не идёт
+            for (int i = 0; i < TripodGeometry.LEGS; i++) {
+                entityData.set(DATA_LEG_HEALTH.get(i), damage.legHealth(i) / TripodDamage.LEG_MAX_HEALTH);
+            }
+        }
         updateParts();
     }
 
@@ -377,7 +404,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         double y = legs.bodyBaseY(level(), moved, getYRot(), crouch);
         setPos(moved.x, y, moved.z);
         boolean aimed = turnHood(heatRay.aim());
-        heatRay.tick((ServerLevel) level(), aimed);
+        if (isRayBroken()) {
+            heatRay.stop();
+        } else {
+            heatRay.tick((ServerLevel) level(), aimed);
+        }
         grab.tick((ServerLevel) level());
         syncGrab();
         syncLegs();
@@ -540,9 +571,6 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         entityData.set(DATA_LEGS_READY, true);
         entityData.set(DATA_STEP_LEG, (byte) legs.steppingLeg());
         entityData.set(DATA_STEP_PROGRESS, legs.stepProgress());
-        for (int i = 0; i < TripodGeometry.LEGS; i++) {
-            entityData.set(DATA_LEG_HEALTH.get(i), damage.legHealth(i) / TripodDamage.LEG_MAX_HEALTH);
-        }
     }
 
     private void tickClientFeet() {
@@ -727,22 +755,22 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     /**
      * Корпус не умирает: последний удар (убит экипаж в колпаке) валит машину.
-     * Сбитую машину нельзя добить — только починить (M3) или убрать командой.
+     * Сбитую машину нельзя добить — только починить или убрать командой (/kill).
+     * В NeoForge 21.1 урон берётся из DamageContainer, параметр amount не меняет
+     * итог: поэтому урон проходит целиком, а смертельный откатывается до 1 и валит машину
+     * (проверка смерти в hurt идёт уже после этого метода).
      */
     @Override
     protected void actuallyHurt(DamageSource source, float amount) {
-        if (downed) {
-            if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                super.actuallyHurt(source, amount);
-            }
-            return;
-        }
-        if (getHealth() - amount <= 1.0f && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-            super.actuallyHurt(source, Math.max(0.0f, getHealth() - 1.0f));
-            knockDown(source);
+        boolean bypass = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
+        if (downed && !bypass) {
             return;
         }
         super.actuallyHurt(source, amount);
+        if (!bypass && getHealth() <= 1.0f) {
+            setHealth(1.0f);
+            knockDown(source);
+        }
     }
 
     /** Отладка: подбить ногу до нуля так же, как это сделал бы урон. */
@@ -838,6 +866,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         }
         entityData.set(DATA_FALL_DIR, new Vector3f((float) dir.x, (float) (ground - getY()), (float) dir.z));
         heatRay.stop();
+        entityData.set(DATA_RAY_BROKEN, true);
         grab.freeAll();
         setTarget(null);
         stride.stop();
@@ -849,6 +878,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     }
 
     private void tickFall() {
+        if (rising) {
+            tickRise();
+            return;
+        }
         if (fallTicks >= TripodFall.FALL_TICKS) {
             return;
         }
@@ -858,6 +891,118 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         if (fallTicks == TripodFall.FALL_TICKS) {
             crash((ServerLevel) level());
         }
+    }
+
+    /** Починенная машина поднимается тем же движением, что и падала, только назад и медленнее. */
+    private void tickRise() {
+        fallTicks = Math.max(0, fallTicks - 1);
+        entityData.set(DATA_FALL, Math.max(1.0e-3f, (float) fallTicks / TripodFall.FALL_TICKS));
+        if (fallTicks > 0) {
+            return;
+        }
+        rising = false;
+        downed = false;
+        entityData.set(DATA_FALL, 0.0f);
+        legs.reset(level(), position(), getYRot());
+        if (owner == null) {
+            registerGoals();
+        }
+        level().playSound(null, getX(), getY() + TripodGeometry.EYE_HEIGHT, getZ(), WotwSounds.TRIPOD_ULLA.get(),
+                getSoundSource(), 1.0f, 0.8f);
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!(stack.getItem() instanceof RepairPartItem part)) {
+            return super.mobInteract(player, hand);
+        }
+        if (level().isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!applyPart(player, part.subsystem())) {
+            return InteractionResult.FAIL;
+        }
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    /** Ставит деталь от имени игрока; последняя нужная деталь поднимает машину и делает игрока владельцем. */
+    public boolean applyPart(Player player, RepairPartItem.Subsystem subsystem) {
+        if (!repair(subsystem)) {
+            player.displayClientMessage(Component.translatable(KEY_NOT_NEEDED), true);
+            return false;
+        }
+        level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ANVIL_USE, getSoundSource(),
+                1.0f, 0.8f + random.nextFloat() * 0.3f);
+        ((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getEyeY(),
+                player.getZ(), 12, 0.6, 0.6, 0.6, 0.2);
+        if (downed && !rising && canRise()) {
+            owner = player.getUUID();
+            rising = true;
+            player.displayClientMessage(Component.translatable(KEY_RISING), true);
+        } else {
+            player.displayClientMessage(repairStatus(), true);
+        }
+        return true;
+    }
+
+    /** @return деталь пошла в дело (было что чинить) */
+    private boolean repair(RepairPartItem.Subsystem subsystem) {
+        switch (subsystem) {
+            case LEG -> {
+                int worst = -1;
+                for (int i = 0; i < TripodGeometry.LEGS; i++) {
+                    if (damage.legHealth(i) < TripodDamage.LEG_MAX_HEALTH
+                            && (worst < 0 || damage.legHealth(i) < damage.legHealth(worst))) {
+                        worst = i;
+                    }
+                }
+                if (worst < 0) {
+                    return false;
+                }
+                damage.repairLeg(worst);
+                legs.setBroken(worst, false);
+                return true;
+            }
+            case HULL -> {
+                if (getHealth() >= getMaxHealth()) {
+                    return false;
+                }
+                setHealth(Math.min(getMaxHealth(), getHealth() + PLATE_REPAIR));
+                return true;
+            }
+            case HEAT_RAY -> {
+                if (!isRayBroken()) {
+                    return false;
+                }
+                entityData.set(DATA_RAY_BROKEN, false);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean canRise() {
+        return damage.brokenCount() == 0 && getHealth() >= getMaxHealth() * RISE_HEALTH_FRACTION;
+    }
+
+    public boolean isRayBroken() {
+        return entityData.get(DATA_RAY_BROKEN);
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    /** Что ещё нужно сбитой машине: ноги, корпус, луч. */
+    private Component repairStatus() {
+        int need = damage.brokenCount();
+        int hull = Math.round(getHealth() / getMaxHealth() * 100);
+        return Component.translatable(KEY_STATUS, need, hull, Math.round(RISE_HEALTH_FRACTION * 100),
+                Component.translatable(isRayBroken() ? KEY_RAY_BROKEN : KEY_RAY_OK));
     }
 
     /** Удар о землю: грохот, пыль и обломки, придавленные под колпаком. */
@@ -907,6 +1052,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         super.addAdditionalSaveData(tag);
         damage.save(tag);
         tag.putBoolean(TAG_DOWNED, downed);
+        tag.putBoolean(TAG_RAY_BROKEN, isRayBroken());
+        if (owner != null) {
+            tag.putUUID(TAG_OWNER, owner);
+        }
         Vec3 dir = fallDirection();
         tag.putFloat(TAG_FALL_DIR, (float) Math.toDegrees(Math.atan2(dir.z, dir.x)));
         tag.putFloat(TAG_FALL_PIVOT, entityData.get(DATA_FALL_DIR).y);
@@ -918,6 +1067,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         damage.load(tag);
         for (int i = 0; i < TripodGeometry.LEGS; i++) {
             legs.setBroken(i, damage.isBroken(i));
+        }
+        entityData.set(DATA_RAY_BROKEN, tag.getBoolean(TAG_RAY_BROKEN));
+        if (tag.hasUUID(TAG_OWNER)) {
+            owner = tag.getUUID(TAG_OWNER);
+            goalSelector.removeAllGoals(goal -> true);
+            targetSelector.removeAllGoals(goal -> true);
         }
         if (tag.getBoolean(TAG_DOWNED)) {
             double angle = Math.toRadians(tag.getFloat(TAG_FALL_DIR));

@@ -8,6 +8,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -50,6 +51,12 @@ public final class TripodHealthHud {
     private static final int LEG_LOW = 0xFFE0A040;
     private static final int LEG_BROKEN = 0xFF6E1812;
     private static final int TEXT = 0xFFD8DCE0;
+    private static final int HINT = 0xFFE0C070;
+    private static final int THRESHOLD = 0xFFFFFFFF;
+    public static final String KEY_DOWNED = "hud.wotw.tripod.downed";
+    public static final String KEY_REPAIR = "hud.wotw.tripod.repair";
+    public static final String KEY_OK = "hud.wotw.tripod.ok";
+    public static final String KEY_NEEDED = "hud.wotw.tripod.needed";
 
     private static final Map<TripodEntity, float[]> LAST = new WeakHashMap<>();
     private static TripodEntity shown;
@@ -152,6 +159,9 @@ public final class TripodHealthHud {
 
         // Подпись мелким шрифтом: имя и процент
         String label = shown.getDisplayName().getString().toUpperCase() + "  " + Math.round(health * 100) + "%";
+        if (shown.isDowned()) {
+            label += "  " + Component.translatable(KEY_DOWNED).getString();
+        }
         graphics.pose().pushPose();
         graphics.pose().translate(centre, TOP, 0.0f);
         graphics.pose().scale(LABEL_SCALE, LABEL_SCALE, 1.0f);
@@ -168,6 +178,11 @@ public final class TripodHealthHud {
             graphics.fill(x, barTop, x + 1, barTop + BAR_HEIGHT, fade(TICK, alpha));
         }
 
+        if (shown.isDowned()) {
+            // Порог подъёма: до него корпус надо починить бронеплитами
+            int x = left + Math.round(BAR_WIDTH * TripodEntity.RISE_HEALTH_FRACTION);
+            graphics.fill(x, barTop - 1, x + 1, barTop + BAR_HEIGHT + 1, fade(THRESHOLD, alpha));
+        }
         int legTop = barTop + BAR_HEIGHT + LEG_GAP;
         int legWidth = (BAR_WIDTH - LEG_SPACING * (TripodGeometry.LEGS - 1)) / TripodGeometry.LEGS;
         for (int i = 0; i < TripodGeometry.LEGS; i++) {
@@ -180,6 +195,20 @@ public final class TripodHealthHud {
             } else {
                 graphics.fill(x, legTop, x + Math.round(legWidth * leg), legTop + LEG_HEIGHT, fade(colour, alpha));
             }
+        }
+        if (shown.isDowned()) {
+            int broken = 0;
+            for (int i = 0; i < TripodGeometry.LEGS; i++) {
+                broken += shown.legHealthRatio(i) <= 0.0f ? 1 : 0;
+            }
+            String hint = Component.translatable(KEY_REPAIR, broken,
+                    Component.translatable(health >= TripodEntity.RISE_HEALTH_FRACTION ? KEY_OK : KEY_NEEDED),
+                    Component.translatable(shown.isRayBroken() ? KEY_NEEDED : KEY_OK)).getString();
+            graphics.pose().pushPose();
+            graphics.pose().translate(centre, legTop + LEG_HEIGHT + 4, 0.0f);
+            graphics.pose().scale(LABEL_SCALE, LABEL_SCALE, 1.0f);
+            graphics.drawString(font, hint, -font.width(hint) / 2, 0, fade(HINT, alpha), true);
+            graphics.pose().popPose();
         }
     }
 

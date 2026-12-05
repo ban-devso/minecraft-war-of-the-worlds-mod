@@ -24,6 +24,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.item.RepairPartItem;
 import net.minecraft.world.entity.player.Player;
 import ru.ban.wotw.entity.FieldGunEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
@@ -66,6 +67,11 @@ public final class WotwCommands {
                                 .then(Commands.argument("victim", EntityArgument.entity())
                                         .executes(WotwCommands::grabWithTripods)))
                         .then(Commands.literal("down").executes(WotwCommands::downTripods))
+                        .then(Commands.literal("repair")
+                                .then(Commands.literal("leg").executes(ctx -> repair(ctx, RepairPartItem.Subsystem.LEG)))
+                                .then(Commands.literal("hull").executes(ctx -> repair(ctx, RepairPartItem.Subsystem.HULL)))
+                                .then(Commands.literal("ray")
+                                        .executes(ctx -> repair(ctx, RepairPartItem.Subsystem.HEAT_RAY))))
                         .then(Commands.literal("gunfire")
                                 .then(Commands.argument("target", Vec3Argument.vec3())
                                         .executes(WotwCommands::gunFire)))
@@ -99,6 +105,22 @@ public final class WotwCommands {
                             t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
         }
         return tripods.size();
+    }
+
+    private static int repair(CommandContext<CommandSourceStack> ctx, RepairPartItem.Subsystem subsystem) {
+        ServerLevel level = ctx.getSource().getLevel();
+        if (level.players().isEmpty()) {
+            return 0;
+        }
+        Player player = level.players().getFirst();
+        int applied = 0;
+        for (TripodEntity t : tripods(level)) {
+            applied += t.applyPart(player, subsystem) ? 1 : 0;
+        }
+        final int count = applied;
+        report(ctx.getSource(), "parts applied: " + count + " owner=" + tripods(level).stream()
+                .map(t -> String.valueOf(t.owner())).toList());
+        return count;
     }
 
     private static int gunFire(CommandContext<CommandSourceStack> ctx) {

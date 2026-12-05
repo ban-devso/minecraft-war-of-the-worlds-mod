@@ -15,6 +15,8 @@ import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.client.FieldGunHud;
+import ru.ban.wotw.client.TripodHealthHud;
+import ru.ban.wotw.entity.TripodEntity;
 
 /** Обе локали в одной таблице, чтобы ключи не расходились. */
 final class WotwLanguageProvider extends LanguageProvider {
@@ -43,6 +45,21 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(WotwItems.HE_SHELL.get().getDescriptionId(), "High-Explosive Shell", "Фугасный снаряд");
         add(WotwItems.SHRAPNEL_SHELL.get().getDescriptionId(), "Shrapnel Shell", "Шрапнель");
         add(WotwEntities.SHELL.get().getDescriptionId(), "Shell", "Снаряд");
+        add(WotwItems.JOINT_ASSEMBLY.get().getDescriptionId(), "Joint Assembly", "Суставной узел");
+        add(WotwItems.ARMOR_PLATE.get().getDescriptionId(), "Armour Plate", "Бронеплита");
+        add(WotwItems.RAY_GENERATOR.get().getDescriptionId(), "Heat-Ray Generator", "Генератор теплового луча");
+        add(TripodEntity.KEY_STATUS, "Broken legs: %s · hull %s%% (needs %s%%) · ray: %s",
+                "Сломано ног: %s · корпус %s%% (нужно %s%%) · луч: %s");
+        add(TripodEntity.KEY_RISING, "The machine is rising — it is yours now",
+                "Машина поднимается — теперь она ваша");
+        add(TripodEntity.KEY_NOT_NEEDED, "This part is not needed here", "Эта деталь здесь не нужна");
+        add(TripodEntity.KEY_RAY_BROKEN, "broken", "сломан");
+        add(TripodEntity.KEY_RAY_OK, "intact", "цел");
+        add(TripodHealthHud.KEY_DOWNED, "DOWNED", "СБИТ");
+        add(TripodHealthHud.KEY_REPAIR, "REPAIR: joints ×%s · hull %s · ray %s",
+                "РЕМОНТ: узлы ×%s · корпус %s · луч %s");
+        add(TripodHealthHud.KEY_OK, "✔", "✔");
+        add(TripodHealthHud.KEY_NEEDED, "✘", "✘");
         add(FieldGunHud.KEY_HE, "HE SHELL", "ФУГАС");
         add(FieldGunHud.KEY_SHRAPNEL, "SHRAPNEL", "ШРАПНЕЛЬ");
         add(FieldGunHud.KEY_EMPTY, "NO SHELLS", "НЕТ СНАРЯДОВ");

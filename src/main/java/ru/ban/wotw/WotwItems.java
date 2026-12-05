@@ -3,6 +3,7 @@ package ru.ban.wotw;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import ru.ban.wotw.item.FieldGunItem;
+import ru.ban.wotw.item.RepairPartItem;
 import ru.ban.wotw.item.ShellItem;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
@@ -33,6 +34,15 @@ public final class WotwItems {
 
     public static final DeferredItem<ShellItem> SHRAPNEL_SHELL = ITEMS.registerItem("shrapnel_shell",
             props -> new ShellItem(ShellItem.Kind.SHRAPNEL, props), new Item.Properties().stacksTo(16));
+
+    public static final DeferredItem<RepairPartItem> JOINT_ASSEMBLY = ITEMS.registerItem("joint_assembly",
+            props -> new RepairPartItem(RepairPartItem.Subsystem.LEG, props), new Item.Properties().stacksTo(16));
+
+    public static final DeferredItem<RepairPartItem> ARMOR_PLATE = ITEMS.registerItem("armor_plate",
+            props -> new RepairPartItem(RepairPartItem.Subsystem.HULL, props), new Item.Properties().stacksTo(16));
+
+    public static final DeferredItem<RepairPartItem> RAY_GENERATOR = ITEMS.registerItem("ray_generator",
+            props -> new RepairPartItem(RepairPartItem.Subsystem.HEAT_RAY, props), new Item.Properties().stacksTo(4));
 
     private WotwItems() {
     }

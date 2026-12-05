@@ -48,5 +48,33 @@ final class WotwRecipeProvider extends RecipeProvider {
                 .define('G', Items.GOLD_INGOT)
                 .unlockedBy("has_gunpowder", has(Items.GUNPOWDER))
                 .save(output);
+        // Детали ремонта; в M5 появятся и трофеями из сбитых машин
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, WotwItems.JOINT_ASSEMBLY.get())
+                .pattern(" P ")
+                .pattern("IBI")
+                .pattern(" P ")
+                .define('P', Items.PISTON)
+                .define('I', Items.IRON_INGOT)
+                .define('B', Items.IRON_BLOCK)
+                .unlockedBy("has_piston", has(Items.PISTON))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, WotwItems.ARMOR_PLATE.get())
+                .pattern("III")
+                .pattern("IOI")
+                .pattern("III")
+                .define('I', Items.IRON_INGOT)
+                .define('O', Items.OBSIDIAN)
+                .unlockedBy("has_obsidian", has(Items.OBSIDIAN))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, WotwItems.RAY_GENERATOR.get())
+                .pattern("IGI")
+                .pattern("RLR")
+                .pattern("IGI")
+                .define('I', Items.IRON_INGOT)
+                .define('G', Items.GLASS)
+                .define('R', Items.REDSTONE_BLOCK)
+                .define('L', Items.GLOWSTONE)
+                .unlockedBy("has_glowstone", has(Items.GLOWSTONE))
+                .save(output);
     }
 }

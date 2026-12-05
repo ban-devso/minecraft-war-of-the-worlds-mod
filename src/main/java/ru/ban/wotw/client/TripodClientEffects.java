@@ -77,6 +77,7 @@ public final class TripodClientEffects {
             tickDowned(level, tripod, state);
             return;
         }
+        state.crashed = false;
         tickSteps(level, tripod, state);
         tickBeam(tripod, state);
     }
