@@ -6,18 +6,23 @@ import java.util.List;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
+import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +34,7 @@ import ru.ban.wotw.entity.tripod.LegSolver;
 import ru.ban.wotw.entity.tripod.TripodDamage;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.entity.tripod.TripodLegs;
+import ru.ban.wotw.weapon.HeatRay;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -41,7 +47,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * синхронизированным стопам решает IK ног. Основной bbox маленький и
  * не коллизионный: попадания принимают части {@link TripodPart}.
  */
-public class TripodEntity extends PathfinderMob implements GeoEntity {
+public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Owner {
     public static final float WIDTH = 2.0f;
     public static final float HEIGHT = 4.0f;
 
@@ -49,6 +55,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
     private static final double RENDER_RADIUS = 20.0;
     private static final double RENDER_DISTANCE_BLOCKS = 256.0;
     private static final float TURN_RATE = 2.5f;
+    private static final float HOOD_TURN_RATE = 4.0f;
+    private static final float HOOD_MAX_YAW = 120.0f;
+    private static final float HOOD_AIM_TOLERANCE = 10.0f;
+    private static final int CHARGE_PARTICLES = 3;
+    private static final DustParticleOptions CHARGE_DUST =
+            new DustParticleOptions(new Vector3f(0.35f, 1.0f, 0.45f), 1.6f);
     private static final double TICKS_PER_SECOND = 20.0;
 
     private static final int THIGH_PARTS = 3;
@@ -67,6 +79,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Byte> DATA_STEP_LEG =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> DATA_BEAM_STATE =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Vector3f> DATA_BEAM_END =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Float> DATA_STEP_PROGRESS =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
 
@@ -74,6 +90,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
     private final TripodLegs legs = new TripodLegs();
     private final TripodDamage damage = new TripodDamage();
     private final StrideNavigation stride;
+    private final HeatRay heatRay = new HeatRay(this);
     private final TripodPart[] parts;
     private final TripodPart hoodPart;
     private final TripodPart bodyPart;
@@ -87,6 +104,12 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
         super(type, level);
         this.stride = new StrideNavigation(level);
         this.noPhysics = true;
+        // Колпак поворачивает только turnHood; штатный LookControl тянул бы его к корпусу
+        this.lookControl = new LookControl(this) {
+            @Override
+            public void tick() {
+            }
+        };
         setNoGravity(true);
         setPersistenceRequired();
 
@@ -151,6 +174,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
         builder.define(DATA_LEGS_READY, false);
         builder.define(DATA_STEP_LEG, (byte) -1);
         builder.define(DATA_STEP_PROGRESS, 0.0f);
+        builder.define(DATA_BEAM_STATE, (byte) HeatRay.State.IDLE.ordinal());
+        builder.define(DATA_BEAM_END, new Vector3f());
     }
 
     @Override
@@ -171,9 +196,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
     public void tick() {
         super.tick();
         yBodyRot = getYRot();
-        yHeadRot = yBodyRot;
         if (level().isClientSide) {
             tickClientFeet();
+            tickClientBeam();
         }
     }
 
@@ -198,13 +223,80 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
         legs.tick(level(), moved, getYRot(), motion);
         double y = legs.bodyBaseY(level(), moved, getYRot());
         setPos(moved.x, y, moved.z);
+        boolean aimed = turnHood(heatRay.aim());
+        heatRay.tick((ServerLevel) level(), aimed);
         syncLegs();
+        entityData.set(DATA_BEAM_STATE, (byte) heatRay.state().ordinal());
+        Vec3 end = heatRay.beamEnd();
+        entityData.set(DATA_BEAM_END, new Vector3f((float) end.x, (float) end.y, (float) end.z));
+    }
+
+    /**
+     * Поворачивает колпак к точке прицела в пределах ±120° от корпуса.
+     * @return колпак смотрит на цель и можно стрелять
+     */
+    private boolean turnHood(Vec3 aim) {
+        float desired = yBodyRot;
+        if (aim != null) {
+            Vec3 from = position();
+            desired = (float) (Mth.atan2(aim.z - from.z, aim.x - from.x) * Mth.RAD_TO_DEG) - 90.0f;
+        }
+        float relative = Mth.clamp(Mth.wrapDegrees(desired - yBodyRot), -HOOD_MAX_YAW, HOOD_MAX_YAW);
+        yHeadRot = Mth.approachDegrees(yHeadRot, yBodyRot + relative, HOOD_TURN_RATE);
+        return aim != null && Math.abs(Mth.wrapDegrees(desired - yHeadRot)) < HOOD_AIM_TOLERANCE;
+    }
+
+    public HeatRay heatRay() {
+        return heatRay;
+    }
+
+    @Override
+    public Entity shooter() {
+        return this;
+    }
+
+    @Override
+    public Vec3 muzzle() {
+        return TripodGeometry.modelPoint(position(), TripodGeometry.MUZZLE_PX, yHeadRot);
+    }
+
+    /** Дуло с интерполяцией для рендера. */
+    public Vec3 muzzle(float partialTick) {
+        float headYaw = Mth.rotLerp(partialTick, yHeadRotO, yHeadRot);
+        return TripodGeometry.modelPoint(getPosition(partialTick), TripodGeometry.MUZZLE_PX, headYaw);
+    }
+
+    public HeatRay.State beamState() {
+        return HeatRay.State.values()[entityData.get(DATA_BEAM_STATE)];
+    }
+
+    public Vec3 beamEnd() {
+        Vector3f v = entityData.get(DATA_BEAM_END);
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    private void tickClientBeam() {
+        HeatRay.State state = beamState();
+        if (state == HeatRay.State.CHARGING) {
+            Vec3 m = muzzle();
+            for (int i = 0; i < CHARGE_PARTICLES; i++) {
+                level().addParticle(CHARGE_DUST, m.x + random.nextGaussian() * 0.4, m.y + random.nextGaussian() * 0.4,
+                        m.z + random.nextGaussian() * 0.4, 0.0, 0.0, 0.0);
+            }
+        } else if (state == HeatRay.State.FIRING) {
+            Vec3 end = beamEnd();
+            level().addParticle(ParticleTypes.FLAME, end.x, end.y, end.z,
+                    random.nextGaussian() * 0.05, 0.08, random.nextGaussian() * 0.05);
+            level().addParticle(ParticleTypes.LARGE_SMOKE, end.x, end.y + 0.3, end.z, 0.0, 0.06, 0.0);
+            level().addParticle(CHARGE_DUST, muzzle().x, muzzle().y, muzzle().z, 0.0, 0.0, 0.0);
+        }
     }
 
     /** Поворот к точке пути и шаг вперёд с ограничением от ног. */
     private Vec3 steer(Vec3 base) {
         Vec3 waypoint = stride.nextWaypoint();
         if (waypoint == null) {
+            turnBodyTowardAim(base);
             return Vec3.ZERO;
         }
         double dx = waypoint.x - base.x;
@@ -212,14 +304,32 @@ public class TripodEntity extends PathfinderMob implements GeoEntity {
         double distance = Math.sqrt(dx * dx + dz * dz);
         float targetYaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0f;
         float yaw = Mth.wrapDegrees(Mth.approachDegrees(getYRot(), targetYaw, TURN_RATE));
+        float hoodRelative = Mth.wrapDegrees(yHeadRot - yBodyRot);
         setYRot(yaw);
         yBodyRot = yaw;
-        yHeadRot = yaw;
+        yHeadRot = yaw + hoodRelative;
 
         double alignment = Math.cos(Mth.wrapDegrees(targetYaw - yaw) * Mth.DEG_TO_RAD);
         double speed = WotwConfig.STRIDE_SPEED.get() / TICKS_PER_SECOND * stride.speedModifier()
                 * Math.max(0.0, alignment) * legs.speedFactor(base, yaw);
         return TripodGeometry.forward(yaw).scale(Math.min(speed, distance));
+    }
+
+    /** Стоя на месте, разворачивает корпус, если цель вне поворота колпака. */
+    private void turnBodyTowardAim(Vec3 base) {
+        Vec3 aim = heatRay.aim();
+        if (aim == null) {
+            return;
+        }
+        float desired = (float) (Mth.atan2(aim.z - base.z, aim.x - base.x) * Mth.RAD_TO_DEG) - 90.0f;
+        if (Math.abs(Mth.wrapDegrees(desired - getYRot())) < HOOD_MAX_YAW - HOOD_AIM_TOLERANCE) {
+            return;
+        }
+        float hoodRelative = Mth.wrapDegrees(yHeadRot - yBodyRot);
+        float yaw = Mth.wrapDegrees(Mth.approachDegrees(getYRot(), desired, TURN_RATE));
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw + hoodRelative;
     }
 
     private void syncLegs() {

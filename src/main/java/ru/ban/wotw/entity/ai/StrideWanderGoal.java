@@ -26,7 +26,8 @@ public class StrideWanderGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return tripod.stride().isDone() && tripod.getRandom().nextInt(START_CHANCE) == 0;
+        return tripod.stride().isDone() && tripod.heatRay().aim() == null
+                && tripod.getRandom().nextInt(START_CHANCE) == 0;
     }
 
     @Override

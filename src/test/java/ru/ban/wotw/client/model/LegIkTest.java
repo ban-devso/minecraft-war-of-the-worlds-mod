@@ -136,6 +136,17 @@ class LegIkTest {
         }
     }
 
+    @Test
+    void serverModelPointsMatchModel() {
+        bones().forEach(b -> b.rot.set(initialRot(b)));
+        for (var entry : TripodGeometry.MODEL_POINTS.entrySet()) {
+            Vector3f bone = world(entry.getKey());
+            Vector3f px = new Vector3f(bone).mul(16.0f);
+            assertEquals(0.0f, px.distance((float) entry.getValue().x, (float) entry.getValue().y,
+                    (float) entry.getValue().z), 0.05f, "точка " + entry.getKey() + " в модели: " + px);
+        }
+    }
+
     private static void solve(int leg, Vector3f target) {
         Matrix4f legFrame = frame("leg_" + leg);
         Vector3f hipRot = new Vector3f();

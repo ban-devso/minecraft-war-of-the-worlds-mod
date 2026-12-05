@@ -3,11 +3,13 @@ package ru.ban.wotw.command;
 import java.util.List;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.Vec2Argument;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -26,6 +28,8 @@ import ru.ban.wotw.entity.tripod.TripodTerrain;
 @EventBusSubscriber(modid = WotwMod.MODID)
 public final class WotwCommands {
     private static final int OP_LEVEL = 2;
+    private static final int DEFAULT_FIRE_TICKS = 100;
+    private static final int MAX_FIRE_TICKS = 2400;
 
     private WotwCommands() {
     }
@@ -40,6 +44,12 @@ public final class WotwCommands {
                 .requires(source -> source.hasPermission(OP_LEVEL))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("tripods").executes(WotwCommands::listTripods))
+                        .then(Commands.literal("fire")
+                                .then(Commands.argument("target", Vec3Argument.vec3())
+                                        .executes(ctx -> fireTripods(ctx, DEFAULT_FIRE_TICKS))
+                                        .then(Commands.argument("ticks", IntegerArgumentType.integer(1, MAX_FIRE_TICKS))
+                                                .executes(ctx -> fireTripods(ctx,
+                                                        IntegerArgumentType.getInteger(ctx, "ticks"))))))
                         .then(Commands.literal("walk")
                                 .then(Commands.argument("target", Vec2Argument.vec2())
                                         .executes(WotwCommands::walkTripods)))));
@@ -52,9 +62,9 @@ public final class WotwCommands {
             Vec3 wp = t.stride().finalWaypoint();
             TripodTerrain.Surface ground = TripodTerrain.sample(t.level(), t.getX(), t.getZ());
             report(ctx.getSource(), String.format(
-                    "tripod #%d pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
+                    "tripod #%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
                             + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s",
-                    t.getId(), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
+                    t.getId(), t.heatRay().state(), fmt(t.heatRay().beamEnd()), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
                     wp == null ? "-" : String.format("%.0f %.0f %.0f", wp.x, wp.y, wp.z),
                     t.steppingLeg(), t.getHealth(),
                     ground == null ? "?" : ground.ground(), ground == null ? "?" : ground.fluidDepth(),
@@ -63,6 +73,17 @@ public final class WotwCommands {
                     t.stride().nextWaypoint() == null ? "-" : String.format("%.0f %.0f",
                             t.stride().nextWaypoint().x, t.stride().nextWaypoint().z)));
         }
+        return tripods.size();
+    }
+
+    private static int fireTripods(CommandContext<CommandSourceStack> ctx, int ticks) {
+        Vec3 target = Vec3Argument.getVec3(ctx, "target");
+        List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
+        for (TripodEntity t : tripods) {
+            t.stride().stop();
+            t.heatRay().aimAt(target, ticks);
+        }
+        report(ctx.getSource(), "heat ray: " + tripods.size() + " tripods aim at " + target + " for " + ticks + " ticks");
         return tripods.size();
     }
 
@@ -79,6 +100,10 @@ public final class WotwCommands {
 
     private static List<? extends TripodEntity> tripods(ServerLevel level) {
         return level.getEntities(WotwEntities.TRIPOD.get(), Entity::isAlive);
+    }
+
+    private static String fmt(Vec3 v) {
+        return String.format("%.1f/%.1f/%.1f", v.x, v.y, v.z);
     }
 
     private static void report(CommandSourceStack source, String text) {

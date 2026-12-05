@@ -1,5 +1,7 @@
 package ru.ban.wotw.entity.tripod;
 
+import java.util.Map;
+
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,6 +32,17 @@ public final class TripodGeometry {
     public static final double HOOD_WIDTH = 52 * PX;
 
     private static final double LEG_SPACING_DEG = 120.0;
+
+    /** Дуло теплового луча в покое, пиксели пространства модели GeckoLib (X уже инвертирован). */
+    public static final Vec3 MUZZLE_PX = new Vec3(40.19, 135.9, -25.46);
+    public static final Vec3 SMOKE_MUZZLE_L_PX = new Vec3(-15, 119, -16);
+    public static final Vec3 SMOKE_MUZZLE_R_PX = new Vec3(15, 119, -16);
+
+    /** Локаторы модели, которые сервер повторяет смещениями; сверяются тестом с geo.json. */
+    public static final Map<String, Vec3> MODEL_POINTS = Map.of(
+            "muzzle", MUZZLE_PX,
+            "smoke_muzzle_l", SMOKE_MUZZLE_L_PX,
+            "smoke_muzzle_r", SMOKE_MUZZLE_R_PX);
 
     private TripodGeometry() {
     }
@@ -67,6 +80,14 @@ public final class TripodGeometry {
     public static Vec3 restFoot(Vec3 base, int leg, float bodyYaw) {
         Vec3 dir = legDirection(leg, bodyYaw);
         return base.add(dir.x * REST_FOOT_RADIUS, 0.0, dir.z * REST_FOOT_RADIUS);
+    }
+
+    /**
+     * Точка модели в мире. Колпак вращается вокруг вертикальной оси корпуса,
+     * поэтому для деталей на колпаке достаточно передать его yaw.
+     */
+    public static Vec3 modelPoint(Vec3 base, Vec3 px, float yaw) {
+        return base.add(modelToWorld(px.x * PX, px.y * PX, px.z * PX, yaw));
     }
 
     public static Vec3 forward(float yaw) {

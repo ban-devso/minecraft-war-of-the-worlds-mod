@@ -40,6 +40,12 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
 
         float partialTick = state.getPartialTick();
         float yaw = Mth.rotLerp(partialTick, tripod.yBodyRotO, tripod.yBodyRot);
+        GeoBone hood = bone("hood");
+        if (hood != null) {
+            // Рост yaw сущности в пространстве модели — поворот в обратную сторону
+            float headYaw = Mth.rotLerp(partialTick, tripod.yHeadRotO, tripod.yHeadRot);
+            hood.setRotY(-Mth.wrapDegrees(headYaw - yaw) * Mth.DEG_TO_RAD);
+        }
         Vec3 base = tripod.getPosition(partialTick);
         Matrix4f bodyFrame = local(root).mul(local(body));
 
