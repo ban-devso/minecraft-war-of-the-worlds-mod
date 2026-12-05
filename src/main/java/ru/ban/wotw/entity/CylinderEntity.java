@@ -24,6 +24,7 @@ import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.world.BlockEditBudget;
 import ru.ban.wotw.world.CraterGenerator;
+import ru.ban.wotw.world.RedWeed;
 
 /**
  * Марсианский цилиндр. Падает с зелёным следом, при ударе роет кратер (постепенно,
@@ -53,6 +54,9 @@ public class CylinderEntity extends Entity {
 
     public static final String KEY_FOILED = "message.wotw.invasion.foiled";
     private static final int MIN_MARTIANS = 2;
+    private static final int RED_WEED_INTERVAL = 60;
+    private static final int RED_WEED_RADIUS = 24;
+    private static final int RED_WEED_ATTEMPTS = 6;
     private static final int MAX_MARTIANS = 3;
     private static final double FOIL_NOTICE_RANGE = 128.0;
 
@@ -175,6 +179,11 @@ public class CylinderEntity extends Entity {
             }
             case DONE -> {
             }
+        }
+        // Вокруг вскрытого цилиндра расползается красная трава (если не сорвано)
+        if ((state() == State.OPEN || state() == State.DONE && !foiled) && stateTicks % RED_WEED_INTERVAL == 0
+                && target != null) {
+            RedWeed.seed(level, BlockPos.containing(target), RED_WEED_RADIUS, RED_WEED_ATTEMPTS, random);
         }
     }
 

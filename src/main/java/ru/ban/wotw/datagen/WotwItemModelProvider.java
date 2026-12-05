@@ -16,6 +16,8 @@ final class WotwItemModelProvider extends ItemModelProvider {
         spawnEggItem(WotwItems.TRIPOD_SPAWN_EGG.get());
         spawnEggItem(WotwItems.MARTIAN_SPAWN_EGG.get());
         basicItem(WotwItems.SMOKE_CANISTER.get());
+        withExistingParent("red_weed", mcLoc("item/generated")).texture("layer0", modLoc("block/red_weed"));
+        withExistingParent("red_weed_mat", mcLoc("item/generated")).texture("layer0", modLoc("block/red_weed_mat"));
         basicItem(WotwItems.FIELD_GUN.get());
         basicItem(WotwItems.HE_SHELL.get());
         basicItem(WotwItems.SHRAPNEL_SHELL.get());

@@ -24,6 +24,8 @@ public final class WotwCreativeTabs {
                         output.accept(WotwItems.TRIPOD_SPAWN_EGG.get());
                         output.accept(WotwItems.MARTIAN_SPAWN_EGG.get());
                         output.accept(WotwItems.BLACK_POWDER.get());
+                        output.accept(WotwItems.RED_WEED.get());
+                        output.accept(WotwItems.RED_WEED_MAT.get());
                         output.accept(WotwItems.FIELD_GUN.get());
                         output.accept(WotwItems.HE_SHELL.get());
                         output.accept(WotwItems.SHRAPNEL_SHELL.get());

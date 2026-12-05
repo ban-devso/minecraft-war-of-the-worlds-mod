@@ -57,6 +57,7 @@ import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.weapon.Ballistics;
 import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.weapon.HeatRay;
+import ru.ban.wotw.world.RedWeed;
 import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -89,6 +90,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     /** Хромая машина опускает колпак примерно до 15 блоков. */
     private static final double LIMP_CROUCH = TripodGeometry.EYE_HEIGHT - 15.0;
     private static final double LIMP_SPEED = 0.55;
+    private static final int RED_WEED_INTERVAL = 100;
+    private static final int RED_WEED_ATTEMPTS = 4;
     /** Чем придавливает рухнувший колпак и где: полоса вдоль направления падения. */
     private static final float CRUSH_DAMAGE = 40.0f;
     private static final double STOMP_RADIUS = 2.5;
@@ -413,6 +416,10 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             setTarget(null);
         }
         trackTargetAtNight();
+        if (tickCount % RED_WEED_INTERVAL == 0) {
+            RedWeed.seed((ServerLevel) level(), blockPosition(), WotwConfig.RED_WEED_RADIUS.get(), RED_WEED_ATTEMPTS,
+                    random);
+        }
         Vec3 base = position();
         if (!legs.isReady()) {
             legs.reset(level(), base, getYRot());

@@ -1,5 +1,7 @@
 {
   "block.wotw.black_powder": "Black Powder",
+  "block.wotw.red_weed": "Red Weed",
+  "block.wotw.red_weed_mat": "Red Weed Mat",
   "death.attack.wotw.black_smoke": "%1$s choked on the Black Smoke of %2$s",
   "death.attack.wotw.black_smoke.player": "%1$s choked on the Black Smoke of %2$s",
   "death.attack.wotw.heat_ray": "%1$s was burned by the Heat-Ray of %2$s",

@@ -9,8 +9,9 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import ru.ban.wotw.block.BlackPowderLayerBlock;
+import ru.ban.wotw.block.RedWeedBlock;
+import ru.ban.wotw.block.RedWeedMatBlock;
 
-/** Красная трава появится на M4. */
 public final class WotwBlocks {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(WotwMod.MODID);
 
@@ -21,6 +22,24 @@ public final class WotwBlocks {
                     .sound(SoundType.SAND)
                     .pushReaction(PushReaction.DESTROY)
                     .replaceable());
+
+    public static final DeferredBlock<RedWeedBlock> RED_WEED = BLOCKS.registerBlock("red_weed", RedWeedBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .noCollission()
+                    .instabreak()
+                    .sound(SoundType.WET_GRASS)
+                    .offsetType(BlockBehaviour.OffsetType.XZ)
+                    .pushReaction(PushReaction.DESTROY)
+                    .replaceable());
+
+    public static final DeferredBlock<RedWeedMatBlock> RED_WEED_MAT = BLOCKS.registerBlock("red_weed_mat",
+            RedWeedMatBlock::new, BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .instabreak()
+                    .sound(SoundType.LILY_PAD)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.DESTROY));
 
     private WotwBlocks() {
     }

@@ -30,6 +30,8 @@ final class WotwLootProvider {
         @Override
         protected void generate() {
             dropSelf(WotwBlocks.BLACK_POWDER.get());
+            dropSelf(WotwBlocks.RED_WEED.get());
+            dropSelf(WotwBlocks.RED_WEED_MAT.get());
         }
 
         @Override

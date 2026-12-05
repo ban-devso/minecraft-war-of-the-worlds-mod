@@ -1,5 +1,7 @@
 {
   "block.wotw.black_powder": "Чёрный порошок",
+  "block.wotw.red_weed": "Красная трава",
+  "block.wotw.red_weed_mat": "Красная тина",
   "death.attack.wotw.black_smoke": "%1$s задохнулся в чёрном дыме: %2$s",
   "death.attack.wotw.black_smoke.player": "%1$s задохнулся в чёрном дыме: %2$s",
   "death.attack.wotw.heat_ray": "%1$s сожжён тепловым лучом: %2$s",

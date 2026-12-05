@@ -156,6 +156,34 @@ def ray_generator():
     return px
 
 
+def red_weed():
+    """Красная трава: тонкие мясистые побеги кроваво-красного цвета, крестом."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    stems = [(3, 12, -0.25), (7, 15, 0.1), (11, 13, 0.3), (5, 9, -0.05), (13, 8, 0.2), (9, 11, -0.3)]
+    for x0, height, lean in stems:
+        for t in range(height):
+            y = SIZE - 1 - t
+            x = int(round(x0 + lean * t + 0.6 * math.sin(t * 0.9 + x0)))
+            if 0 <= x < SIZE:
+                k = 0.6 + 0.4 * t / height
+                px[y][x] = (int(150 * k + 40), int(22 * k), int(26 * k), 255)
+                if t % 3 == 2 and 0 <= x + 1 < SIZE:
+                    px[y][x + 1] = (int(190 * k), int(40 * k), int(36 * k), 255)
+    return px
+
+
+def red_weed_mat():
+    """Красная тина: спутанный ковёр побегов на воде, с просветами."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            n = noise(x, y, 77)
+            if n > 0.28:
+                k = 0.6 + 0.5 * noise(x * 3, y * 3, 78)
+                px[y][x] = (min(255, int(160 * k)), int(28 * k), int(30 * k), 255)
+    return px
+
+
 STEAM_SIZE = 32
 STEAM_FRAMES = 8
 
@@ -193,7 +221,8 @@ def main(assets):
     for frame in range(STEAM_FRAMES):
         with open(f"{assets}/textures/particle/steam_{frame}.png", "wb") as f:
             f.write(png(steam_frame(frame)))
-    for folder, name, fn in (("block", "black_powder", black_powder), ("item", "smoke_canister", smoke_canister),
+    for folder, name, fn in (("block", "black_powder", black_powder), ("block", "red_weed", red_weed),
+                             ("block", "red_weed_mat", red_weed_mat), ("item", "smoke_canister", smoke_canister),
                              ("item", "he_shell", lambda: shell((200, 50, 40))),
                              ("item", "shrapnel_shell", lambda: shell((230, 210, 90))),
                              ("item", "field_gun", field_gun), ("item", "joint_assembly", joint_assembly),

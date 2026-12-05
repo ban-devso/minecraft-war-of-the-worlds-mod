@@ -43,6 +43,8 @@ final class WotwLanguageProvider extends LanguageProvider {
                 "Martian Tripod Spawn Egg", "Яйцо призыва триножника");
 
         add(WotwBlocks.BLACK_POWDER.get().getDescriptionId(), "Black Powder", "Чёрный порошок");
+        add(WotwBlocks.RED_WEED.get().getDescriptionId(), "Red Weed", "Красная трава");
+        add(WotwBlocks.RED_WEED_MAT.get().getDescriptionId(), "Red Weed Mat", "Красная тина");
         add(WotwItems.FIELD_GUN.get().getDescriptionId(), "Field Gun", "Полевая пушка");
         add(WotwEntities.FIELD_GUN.get().getDescriptionId(), "Field Gun", "Полевая пушка");
         add(WotwItems.HE_SHELL.get().getDescriptionId(), "High-Explosive Shell", "Фугасный снаряд");

@@ -16,5 +16,9 @@ final class WotwBlockStateProvider extends BlockStateProvider {
     protected void registerStatesAndModels() {
         ModelFile powder = models().carpet("black_powder", modLoc("block/black_powder"));
         simpleBlockWithItem(WotwBlocks.BLACK_POWDER.get(), powder);
+        simpleBlock(WotwBlocks.RED_WEED.get(), models().cross("red_weed", modLoc("block/red_weed")).renderType("cutout"));
+        simpleBlock(WotwBlocks.RED_WEED_MAT.get(), models().withExistingParent("red_weed_mat", mcLoc("block/lily_pad"))
+                .texture("texture", modLoc("block/red_weed_mat")).texture("particle", modLoc("block/red_weed_mat"))
+                .renderType("cutout"));
     }
 }

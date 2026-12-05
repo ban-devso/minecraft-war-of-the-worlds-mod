@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/lily_pad",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "wotw:block/red_weed_mat",
+    "texture": "wotw:block/red_weed_mat"
+  }
+}

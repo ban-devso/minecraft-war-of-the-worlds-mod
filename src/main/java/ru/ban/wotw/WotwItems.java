@@ -5,6 +5,7 @@ import net.minecraft.world.item.Item;
 import ru.ban.wotw.item.FieldGunItem;
 import ru.ban.wotw.item.RepairPartItem;
 import ru.ban.wotw.item.ShellItem;
+import net.minecraft.world.item.PlaceOnWaterBlockItem;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -27,6 +28,9 @@ public final class WotwItems {
             new Item.Properties());
 
     public static final DeferredItem<BlockItem> BLACK_POWDER = ITEMS.registerSimpleBlockItem(WotwBlocks.BLACK_POWDER);
+    public static final DeferredItem<BlockItem> RED_WEED = ITEMS.registerSimpleBlockItem(WotwBlocks.RED_WEED);
+    public static final DeferredItem<PlaceOnWaterBlockItem> RED_WEED_MAT = ITEMS.registerItem("red_weed_mat",
+            props -> new PlaceOnWaterBlockItem(WotwBlocks.RED_WEED_MAT.get(), props), new Item.Properties());
 
     /** Снаряд чёрного дыма; игроку не выдаётся, нужен для рендера летящей канистры. */
     public static final DeferredItem<Item> SMOKE_CANISTER = ITEMS.registerSimpleItem("smoke_canister");
