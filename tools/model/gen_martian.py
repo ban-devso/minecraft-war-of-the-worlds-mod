@@ -26,22 +26,27 @@ BODY_Y = 12.0
 
 def body(mesh):
     b = "body"
-    # Туша: приплюснутый шар, к низу шире — тяжело осела на земле
+    # Туша: бугристая, обвисшая к земле, без шеи — лоснящийся мешок
     profile = []
-    steps = 14
+    steps = 18
     for i in range(steps + 1):
         a = math.pi * i / steps
-        r = BODY_R * math.sin(a) * (1.0 + 0.12 * math.cos(a) * -1)
-        y = -BODY_R * 0.85 * math.cos(a)
+        sag = 1.0 + 0.28 * max(0.0, -math.cos(a))
+        lump = 1.0 + 0.06 * math.sin(a * 5.0) + 0.04 * math.sin(a * 11.0)
+        r = BODY_R * math.sin(a) * sag * lump
+        y = -BODY_R * 0.8 * math.cos(a)
         profile.append((max(0.0, r), y))
-    tm.lathe(mesh, b, "skin", profile, center=(0.0, BODY_Y, 0.0), sides=28)
+    tm.lathe(mesh, b, "skin", profile, center=(0.0, BODY_Y, 0.0), sides=32)
     for side in (1, -1):
-        centre = (5.0 * side, BODY_Y + 4.0, -BODY_R * 0.88)
-        tm.disc(mesh, b, "eye", centre, (0.25 * side, 0.15, -1.0), 3.6, dome=1.2, sides=18, rings=3)
-    # Рот клином: заострённая верхняя губа
-    tm.tube(mesh, b, "mouth", (0.0, BODY_Y - 1.0, -BODY_R * 0.8), (0.0, BODY_Y - 2.5, -BODY_R - 5.0), 3.0, 0.4,
+        centre = (5.2 * side, BODY_Y + 3.0, -BODY_R * 0.93)
+        tm.disc(mesh, b, "eye", centre, (0.3 * side, 0.1, -1.0), 2.6, dome=0.3, sides=16, rings=3)
+        # Тяжёлая надбровная складка нависает над глазом
+        tm.tube(mesh, b, "skin", (centre[0] - 3.2 * side, centre[1] + 2.6, centre[2] + 1.2),
+                (centre[0] + 2.4 * side, centre[1] + 2.0, centre[2] + 0.6), 1.5, 1.1, sides=10)
+    # Рот клином: заострённая верхняя губа, нижняя отвисла
+    tm.tube(mesh, b, "mouth", (0.0, BODY_Y - 2.0, -BODY_R * 0.85), (0.0, BODY_Y - 4.5, -BODY_R - 4.0), 2.6, 0.3,
             sides=8)
-    tm.tube(mesh, b, "mouth", (0.0, BODY_Y - 3.5, -BODY_R * 0.8), (0.0, BODY_Y - 4.0, -BODY_R - 2.5), 2.2, 0.6,
+    tm.tube(mesh, b, "mouth", (0.0, BODY_Y - 4.5, -BODY_R * 0.85), (0.0, BODY_Y - 6.0, -BODY_R - 1.5), 2.0, 0.8,
             sides=8)
 
 
@@ -66,23 +71,23 @@ def tentacles(mesh):
 
 
 def skin(u, v):
-    """Серо-бурая влажная кожа с жирным блеском."""
-    c = mt.scale((118, 112, 104), 0.75 + 0.35 * mt.fbm(u, v, 401, base=6))
-    wrinkle = mt.smooth(0.9, 0.98, abs(mt.fbm(u, v, 402, base=14) - 0.5) * 2)
-    c = mt.mix(c, (70, 64, 58), 0.4 * (1 - wrinkle))
-    sheen = mt.smooth(0.72, 0.85, mt.fbm(u, v, 403, base=10))
-    return mt.mix(c, (210, 204, 196), 0.35 * sheen)
+    """Тёмная серо-бурая влажная кожа: морщины, бугры и жирный блеск."""
+    c = mt.scale((88, 80, 72), 0.7 + 0.4 * mt.fbm(u, v, 401, base=6))
+    wrinkle = mt.smooth(0.88, 0.98, abs(mt.fbm(u, v, 402, base=14) - 0.5) * 2)
+    c = mt.mix(c, (38, 32, 28), 0.55 * (1 - wrinkle))
+    vein = mt.smooth(0.93, 0.99, abs(mt.fbm(u, v, 404, base=9) - 0.5) * 2)
+    c = mt.mix(c, (70, 40, 44), 0.35 * (1 - vein))
+    sheen = mt.smooth(0.75, 0.86, mt.fbm(u, v, 403, base=18))
+    return mt.mix(c, (190, 186, 176), 0.4 * sheen)
 
 
 def eye(u, v):
     r = math.hypot(u - 0.5, v - 0.5) * 2
-    c = mt.mix((10, 8, 8), (34, 26, 22), mt.smooth(0.3, 1.0, r))
-    glint = math.exp(-(((u - 0.38) / 0.07) ** 2 + ((v - 0.35) / 0.07) ** 2))
-    return mt.mix(c, (220, 220, 210), 0.6 * glint)
+    return mt.mix((6, 4, 4), (30, 18, 14), mt.smooth(0.5, 1.0, r))
 
 
 def mouth(u, v):
-    return mt.scale((96, 70, 64), 0.7 + 0.4 * mt.fbm(u, v, 411, base=8))
+    return mt.scale((70, 44, 42), 0.7 + 0.4 * mt.fbm(u, v, 411, base=8))
 
 
 def whip(u, v):
