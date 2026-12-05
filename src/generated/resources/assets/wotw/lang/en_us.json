@@ -1,4 +1,8 @@
 {
+  "death.attack.wotw.black_smoke": "%1$s choked on the Black Smoke of %2$s",
+  "death.attack.wotw.black_smoke.player": "%1$s choked on the Black Smoke of %2$s",
+  "death.attack.wotw.heat_ray": "%1$s was burned by the Heat-Ray of %2$s",
+  "death.attack.wotw.heat_ray.player": "%1$s was burned by the Heat-Ray of %2$s",
   "entity.wotw.tripod": "Martian Tripod",
   "item.wotw.tripod_spawn_egg": "Martian Tripod Spawn Egg",
   "itemGroup.wotw": "War of the Worlds",

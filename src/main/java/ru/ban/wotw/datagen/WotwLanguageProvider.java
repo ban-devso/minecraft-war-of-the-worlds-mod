@@ -2,7 +2,10 @@ package ru.ban.wotw.datagen;
 
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.common.data.LanguageProvider;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.damagesource.DamageType;
 import ru.ban.wotw.WotwCreativeTabs;
+import ru.ban.wotw.WotwDamageTypes;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.WotwMod;
@@ -27,6 +30,11 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(WotwEntities.TRIPOD.get().getDescriptionId(), "Martian Tripod", "Марсианский триножник");
         add(WotwItems.TRIPOD_SPAWN_EGG.get().getDescriptionId(),
                 "Martian Tripod Spawn Egg", "Яйцо призыва триножника");
+
+        addDeath(WotwDamageTypes.HEAT_RAY, "%1$s was burned by the Heat-Ray of %2$s",
+                "%1$s сожжён тепловым лучом: %2$s");
+        addDeath(WotwDamageTypes.BLACK_SMOKE, "%1$s choked on the Black Smoke of %2$s",
+                "%1$s задохнулся в чёрном дыме: %2$s");
 
         addConfig("title", "War of the Worlds", "Война миров");
         addConfig("world", "World", "Мир");
@@ -68,6 +76,12 @@ final class WotwLanguageProvider extends LanguageProvider {
 
     private void add(String key, String english, String russianText) {
         add(key, russian ? russianText : english);
+    }
+
+    private void addDeath(ResourceKey<DamageType> type, String english, String russianText) {
+        String key = "death.attack." + WotwDamageTypes.msgId(type);
+        add(key, english, russianText);
+        add(key + ".player", english, russianText);
     }
 
     private void addConfig(String key, String english, String russianText) {

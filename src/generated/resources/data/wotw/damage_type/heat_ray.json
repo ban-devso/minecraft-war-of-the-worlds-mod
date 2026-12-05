@@ -1,0 +1,6 @@
+{
+  "effects": "burning",
+  "exhaustion": 0.1,
+  "message_id": "wotw.heat_ray",
+  "scaling": "when_caused_by_living_non_player"
+}
