@@ -62,9 +62,11 @@ public final class WotwCommands {
             Vec3 wp = t.stride().finalWaypoint();
             TripodTerrain.Surface ground = TripodTerrain.sample(t.level(), t.getX(), t.getZ());
             report(ctx.getSource(), String.format(
-                    "tripod #%d beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
+                    "tripod #%d target=%s beam=%s end=%s pos=%.1f %.1f %.1f yaw=%.0f walked=%.1f navDone=%s goal=%s step=%d hp=%.0f"
                             + " ground=%s water=%s clear=%s stretch=%.2f speed=%.2f wp=%s",
-                    t.getId(), t.heatRay().state(), fmt(t.heatRay().beamEnd()), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
+                    t.getId(), t.getTarget() == null ? "-"
+                            : t.getTarget().getType().toShortString() + "#" + t.getTarget().getId(),
+                    t.heatRay().state(), fmt(t.heatRay().beamEnd()), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.walked(), t.stride().isDone(),
                     wp == null ? "-" : String.format("%.0f %.0f %.0f", wp.x, wp.y, wp.z),
                     t.steppingLeg(), t.getHealth(),
                     ground == null ? "?" : ground.ground(), ground == null ? "?" : ground.fluidDepth(),

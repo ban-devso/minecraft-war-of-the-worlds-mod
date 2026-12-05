@@ -30,6 +30,8 @@ public final class TripodGeometry {
     public static final double HOOD_BOTTOM = 124 * PX;
     public static final double HOOD_TOP = 162 * PX;
     public static final double HOOD_WIDTH = 52 * PX;
+    /** Глаза-иллюминаторы на барабане колпака. */
+    public static final double EYE_HEIGHT = 131 * PX;
 
     private static final double LEG_SPACING_DEG = 120.0;
 

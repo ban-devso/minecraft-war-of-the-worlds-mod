@@ -20,6 +20,7 @@ public final class WotwEntities {
             ENTITIES.register("tripod", () -> EntityType.Builder
                     .of(TripodEntity::new, MobCategory.MONSTER)
                     .sized(TripodEntity.WIDTH, TripodEntity.HEIGHT)
+                    .eyeHeight(TripodEntity.EYE_HEIGHT)
                     .clientTrackingRange(TRIPOD_TRACKING_RANGE)
                     .fireImmune()
                     .build(WotwMod.id("tripod").toString()));

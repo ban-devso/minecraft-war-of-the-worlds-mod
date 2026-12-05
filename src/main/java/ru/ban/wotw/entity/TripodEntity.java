@@ -17,12 +17,17 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.control.LookControl;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -30,6 +35,8 @@ import net.neoforged.neoforge.entity.PartEntity;
 import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.entity.ai.StrideNavigation;
 import ru.ban.wotw.entity.ai.StrideWanderGoal;
+import ru.ban.wotw.entity.ai.TripodAttackGoal;
+import ru.ban.wotw.entity.ai.TripodTargetGoal;
 import ru.ban.wotw.entity.tripod.LegSolver;
 import ru.ban.wotw.entity.tripod.TripodDamage;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
@@ -50,11 +57,14 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Owner {
     public static final float WIDTH = 2.0f;
     public static final float HEIGHT = 4.0f;
+    /** Глаза — в колпаке: видимость и прицел считаются оттуда, а не от земли. */
+    public static final float EYE_HEIGHT = (float) TripodGeometry.EYE_HEIGHT;
 
     private static final double RENDER_HEIGHT = 33.0;
     private static final double RENDER_RADIUS = 20.0;
     private static final double RENDER_DISTANCE_BLOCKS = 256.0;
     private static final float TURN_RATE = 2.5f;
+    private static final int ULLA_COOLDOWN = 200;
     private static final float HOOD_TURN_RATE = 4.0f;
     private static final float HOOD_MAX_YAW = 120.0f;
     private static final float HOOD_AIM_TOLERANCE = 10.0f;
@@ -97,6 +107,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private final TripodPart[][] legParts = new TripodPart[TripodGeometry.LEGS][];
 
     private double walked;
+    private int nextUllaTick;
     private final Vec3[] footPrev = new Vec3[TripodGeometry.LEGS];
     private final Vec3[] footCurr = new Vec3[TripodGeometry.LEGS];
 
@@ -180,7 +191,32 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     @Override
     protected void registerGoals() {
+        goalSelector.addGoal(2, new TripodAttackGoal(this));
         goalSelector.addGoal(5, new StrideWanderGoal(this));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this, TripodEntity.class));
+        targetSelector.addGoal(2, new TripodTargetGoal<>(this, Player.class));
+        targetSelector.addGoal(3, new TripodTargetGoal<>(this, IronGolem.class));
+        targetSelector.addGoal(4, new TripodTargetGoal<>(this, AbstractVillager.class));
+    }
+
+    /** Новая цель — сигнал «улла»: триножники рядом без цели берут её же. */
+    @Override
+    public void setTarget(LivingEntity target) {
+        LivingEntity previous = getTarget();
+        super.setTarget(target);
+        if (target != null && target != previous && !level().isClientSide && tickCount >= nextUllaTick) {
+            nextUllaTick = tickCount + ULLA_COOLDOWN;
+            callOthers(target);
+        }
+    }
+
+    private void callOthers(LivingEntity target) {
+        double radius = WotwConfig.ULLA_CALL_RADIUS.get();
+        for (TripodEntity other : level().getEntitiesOfClass(TripodEntity.class, getBoundingBox().inflate(radius),
+                t -> t != this && t.isAlive() && t.getTarget() == null)) {
+            other.nextUllaTick = other.tickCount + ULLA_COOLDOWN;
+            other.setTarget(target);
+        }
     }
 
     @Override
@@ -211,6 +247,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        // Цель, переданная сигналом «улла», не ведётся целевой задачей — сбрасываем сами
+        LivingEntity target = getTarget();
+        if (target != null && (!target.isAlive() || target.isRemoved())) {
+            setTarget(null);
+        }
         Vec3 base = position();
         if (!legs.isReady()) {
             legs.reset(level(), base, getYRot());
