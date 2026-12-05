@@ -1391,6 +1391,19 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return pilotInput;
     }
 
+    /**
+     * Владелец среди пассажиров — всегда пилот. Нужно при входе в мир: игрок, вышедший
+     * из игры в кабине, возвращается в неё заново, а id сущности у него уже другой.
+     */
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        if (!level().isClientSide && passenger instanceof Player player && owner != null
+                && owner.equals(player.getUUID()) && pilot() == null) {
+            entityData.set(DATA_PILOT, player.getId());
+        }
+    }
+
     @Override
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
@@ -1558,6 +1571,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             entityData.set(DATA_FALL, 1.0f);
             goalSelector.removeAllGoals(goal -> true);
             targetSelector.removeAllGoals(goal -> true);
+            // Сохранились посреди подъёма: деталь уже стоит, без этого машина лежала бы вечно
+            rising = owner != null && canRise();
         }
     }
 
