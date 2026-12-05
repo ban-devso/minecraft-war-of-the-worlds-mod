@@ -107,14 +107,42 @@ class LegIkTest {
         }
     }
 
+    @Test
+    void kneeStaysOutwardWhenFootIsBehindHip() {
+        for (int leg = 0; leg < TripodGeometry.LEGS; leg++) {
+            bones().forEach(b -> b.rot.set(initialRot(b)));
+            Vector3f hip = world("leg_" + leg + "_hip");
+            Vector3f restAnkle = world("leg_" + leg + "_foot");
+            Vector3f outward = new Vector3f(restAnkle.x - hip.x, 0.0f, restAnkle.z - hip.z).normalize();
+            Vector3f target = new Vector3f(hip.x, restAnkle.y + 0.5f, hip.z).fma(-0.8f, outward);
+            solve(leg, target);
+
+            Vector3f knee = world("leg_" + leg + "_knee");
+            float kneeOut = new Vector3f(knee).sub(hip).dot(outward);
+            assertTrue(kneeOut > 0.0f, "колено ноги " + leg + " осталось снаружи: " + kneeOut);
+            assertEquals(0.0f, world("leg_" + leg + "_foot").distance(target), EPS, "лодыжка в цели");
+        }
+    }
+
+    @Test
+    void serverRestFootMatchesModel() {
+        float yaw = 63.0f;
+        for (int leg = 0; leg < TripodGeometry.LEGS; leg++) {
+            bones().forEach(b -> b.rot.set(initialRot(b)));
+            Vector3f ankle = world("leg_" + leg + "_foot");
+            Vec3 world = TripodGeometry.modelToWorld(ankle.x, ankle.y, ankle.z, yaw).scale(TripodGeometry.MODEL_SCALE);
+            Vec3 expected = TripodGeometry.restFoot(Vec3.ZERO, leg, yaw).add(0.0, TripodGeometry.ANKLE, 0.0);
+            assertEquals(0.0, world.distanceTo(expected), 1.0e-3, "стопа " + leg + " в покое");
+        }
+    }
+
     private static void solve(int leg, Vector3f target) {
         Matrix4f legFrame = frame("leg_" + leg);
         Vector3f hipRot = new Vector3f();
         Vector3f kneeRot = new Vector3f();
         Vector3f footRot = new Vector3f();
-        Vector3f outward = new Vector3f(target.x, 0.0f, target.z).normalize();
         LegIk.solve(legFrame, BONES.get("leg_" + leg + "_hip").pivot, BONES.get("leg_" + leg + "_knee").pivot,
-                BONES.get("leg_" + leg + "_foot").pivot, target, outward, hipRot, kneeRot, footRot);
+                BONES.get("leg_" + leg + "_foot").pivot, target, hipRot, kneeRot, footRot);
         BONES.get("leg_" + leg + "_hip").rot.set(hipRot);
         BONES.get("leg_" + leg + "_knee").rot.set(kneeRot);
         BONES.get("leg_" + leg + "_foot").rot.set(footRot);

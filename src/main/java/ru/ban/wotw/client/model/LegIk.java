@@ -24,17 +24,18 @@ public final class LegIk {
      * @param legFrame   преобразование кости ноги (родителя бедра) в пространство модели
      * @param hipPivot   опорные точки костей в локальных координатах ноги, блоки модели
      * @param target     точка лодыжки в пространстве модели
-     * @param outward    горизонтальное направление от корпуса к стопе
      * @param hipRot     выход: углы X, Y, Z (рад) в порядке GeckoLib Z·Y·X
      */
     public static void solve(Matrix4fc legFrame, Vector3fc hipPivot, Vector3fc kneePivot, Vector3fc anklePivot,
-                             Vector3fc target, Vector3fc outward,
+                             Vector3fc target,
                              Vector3f hipRot, Vector3f kneeRot, Vector3f footRot) {
         Vector3f hip = legFrame.transformPosition(hipPivot, new Vector3f());
         Vector3f kneeRest = legFrame.transformPosition(kneePivot, new Vector3f());
         Vector3f ankleRest = legFrame.transformPosition(anklePivot, new Vector3f());
         Vector3f thighRest = kneeRest.sub(hip, new Vector3f());
         Vector3f shinRest = ankleRest.sub(kneeRest, new Vector3f());
+        // Направление ноги берётся из позы покоя: стопа там лежит строго наружу от бедра
+        Vector3f outward = new Vector3f(ankleRest.x - hip.x, 0.0f, ankleRest.z - hip.z).normalize();
 
         Vector3d knee = LegSolver.knee(
                 new Vector3d(hip), new Vector3d(target), thighRest.length(), shinRest.length(),

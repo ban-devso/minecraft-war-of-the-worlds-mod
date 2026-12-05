@@ -4,18 +4,19 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /**
- * Аналитическая двухзвенная IK: колено в вертикальной плоскости бедро–стопа,
- * изгиб вверх и наружу. Общая для сервера (хитбоксы) и клиента (рендер).
+ * Аналитическая двухзвенная IK. Колено всегда выгибается наружу по направлению
+ * ноги и немного вверх, где бы ни стояла стопа: иначе при стопе позади бедра
+ * колено перескакивает назад. Общая для сервера (хитбоксы) и клиента (рендер).
  */
 public final class LegSolver {
     private static final double EPS = 1.0e-4;
+    private static final double BEND_UP = 0.5;
 
     private LegSolver() {
     }
 
     /**
-     * @param outward горизонтальное направление от корпуса к стопе; нужно,
-     *                когда стопа точно под бедром и плоскость изгиба не определена
+     * @param outward горизонтальное направление ноги от корпуса в покое
      * @return {@code knee}
      */
     public static Vector3d knee(Vector3dc hip, Vector3dc ankle, double thigh, double shin,
@@ -32,9 +33,10 @@ public final class LegSolver {
         double along = (thigh * thigh - shin * shin + reach * reach) / (2.0 * reach);
         double side = Math.sqrt(Math.max(0.0, thigh * thigh - along * along));
 
-        Vector3d bend = new Vector3d(0.0, 1.0, 0.0).fma(-u.y, u);
+        Vector3d hint = new Vector3d(outward).add(0.0, BEND_UP, 0.0);
+        Vector3d bend = new Vector3d(hint).fma(-hint.dot(u), u);
         if (bend.lengthSquared() < 1.0e-3) {
-            bend.set(outward).fma(-outward.dot(u), u);
+            bend.set(0.0, 1.0, 0.0).fma(-u.y, u);
         }
         bend.normalize();
         return knee.set(hip).fma(along, u).fma(side, bend);

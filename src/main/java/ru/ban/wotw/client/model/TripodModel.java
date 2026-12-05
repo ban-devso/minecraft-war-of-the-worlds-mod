@@ -54,13 +54,9 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
             Vec3 ankle = tripod.footPosition(leg, partialTick).add(0.0, TripodGeometry.ANKLE, 0.0).subtract(base);
             Vec3 local = TripodGeometry.worldToModel(ankle.x, ankle.y, ankle.z, yaw).scale(1.0 / TripodGeometry.MODEL_SCALE);
             Vector3f target = new Vector3f((float) local.x, (float) local.y, (float) local.z);
-            Vector3f outward = new Vector3f(target.x, 0.0f, target.z);
-            if (outward.lengthSquared() > 1.0e-6f) {
-                outward.normalize();
-            }
 
             Matrix4f legFrame = new Matrix4f(bodyFrame).mul(local(legBone));
-            LegIk.solve(legFrame, pivot(hip), pivot(knee), pivot(foot), target, outward, hipRot, kneeRot, footRot);
+            LegIk.solve(legFrame, pivot(hip), pivot(knee), pivot(foot), target, hipRot, kneeRot, footRot);
             setRotation(hip, hipRot);
             setRotation(knee, kneeRot);
             setRotation(foot, footRot);
