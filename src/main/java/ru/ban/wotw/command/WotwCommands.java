@@ -88,6 +88,9 @@ public final class WotwCommands {
                         .then(Commands.literal("gunfire")
                                 .then(Commands.argument("target", Vec3Argument.vec3())
                                         .executes(WotwCommands::gunFire)))
+                        .then(Commands.literal("probe")
+                                .then(Commands.argument("at", Vec3Argument.vec3())
+                                        .executes(WotwCommands::placeProbe)))
                         .then(Commands.literal("breakleg")
                                 .then(Commands.argument("leg", IntegerArgumentType.integer(0, 2))
                                         .executes(WotwCommands::breakLeg)))
@@ -117,6 +120,9 @@ public final class WotwCommands {
                     t.stride().nextWaypoint() == null ? "-" : String.format("%.0f %.0f",
                             t.stride().nextWaypoint().x, t.stride().nextWaypoint().z),
                     t.fallDirection().x, t.fallDirection().z));
+            report(ctx.getSource(), String.format("  probe=%s at=%s look=%.0f/%.0f lamp=%s lights=%d pilot=%s",
+                    t.probe().state(), fmt(t.probe().position()), t.probe().yaw(), t.probe().pitch(),
+                    t.probe().lamp(), t.probe().lightCount(), t.pilot() == null ? "-" : t.pilot().getName().getString()));
         }
         return tripods.size();
     }
@@ -177,7 +183,7 @@ public final class WotwCommands {
                 nearest = t;
             }
         }
-        boolean boarded = nearest != null && nearest.debugBoard(player);
+        boolean boarded = nearest != null && nearest.linkPilot(player);
         report(ctx.getSource(), "pilot boarded: " + boarded);
         return boarded ? 1 : 0;
     }
@@ -216,6 +222,14 @@ public final class WotwCommands {
     private static int downTripods(CommandContext<CommandSourceStack> ctx) {
         List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
         tripods.forEach(t -> t.knockDown(ctx.getSource().getLevel().damageSources().generic()));
+        return tripods.size();
+    }
+
+    /** Камера машины в точку без пилота: посмотреть её со стороны (повторный вызов с той же точкой не нужен). */
+    private static int placeProbe(CommandContext<CommandSourceStack> ctx) {
+        Vec3 at = Vec3Argument.getVec3(ctx, "at");
+        List<? extends TripodEntity> tripods = tripods(ctx.getSource().getLevel());
+        tripods.forEach(t -> t.probe().debugPlace(at));
         return tripods.size();
     }
 

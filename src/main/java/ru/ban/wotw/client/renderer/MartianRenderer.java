@@ -1,5 +1,8 @@
 package ru.ban.wotw.client.renderer;
 
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -11,30 +14,32 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.client.model.MeshAsset;
 import ru.ban.wotw.entity.MartianEntity;
 
 /**
- * Марсианин-гуманоид из сетки gen_martian.py: шагает, крутит головой, дышит
- * и машет рукой подошедшему игроку. Шарниры повторяют PIVOTS генератора (x отражён).
+ * Марсианин по роману из сетки gen_martian.py. Туша дышит — медленно вздувается и опадает;
+ * щупальца шевелятся волной, а на ходу попеременно тянутся вперёд и подтягивают тушу;
+ * веки моргают. Пространство сетки: блоки, x отражён, морда на -z.
  */
 public class MartianRenderer extends EntityRenderer<MartianEntity> {
     private static final ResourceLocation TEXTURE = WotwMod.id("textures/entity/martian.png");
-    private static final float PX = 1.0f / 16.0f;
-    private static final float WAVE_NEAR = 4.0f;
-    private static final float WAVE_FAR = 8.0f;
+    private static final int TENTACLES = 16;
+    private static final float BLINK_ANGLE = 72.0f;
+    private static final int BLINK_TICKS = 7;
+    private static final float GROUND = 0.03f;
 
     public MartianRenderer(EntityRendererProvider.Context context) {
         super(context);
-        this.shadowRadius = 0.45f;
+        this.shadowRadius = 1.0f;
     }
 
     @Override
     public void render(MartianEntity martian, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffers, int packedLight) {
-        MeshAsset.Part body = MeshAsset.MARTIAN.part("body");
+        MeshAsset mesh = MeshAsset.MARTIAN;
+        MeshAsset.Part body = mesh.part("body");
         if (body == null) {
             return;
         }
@@ -42,101 +47,115 @@ public class MartianRenderer extends EntityRenderer<MartianEntity> {
         int overlay = LivingEntityRenderer.getOverlayCoords(martian, 0.0f);
         float time = martian.tickCount + partialTick;
         float bodyYaw = Mth.rotLerp(partialTick, martian.yBodyRotO, martian.yBodyRot);
-        float headYaw = Mth.wrapDegrees(Mth.rotLerp(partialTick, martian.yHeadRotO, martian.yHeadRot) - bodyYaw);
-        float headPitch = Mth.lerp(partialTick, martian.xRotO, martian.getXRot());
-        float walkPos = martian.walkAnimation.position(partialTick);
-        float walkSpeed = Math.min(1.0f, martian.walkAnimation.speed(partialTick));
-        float swing = Mth.sin(walkPos * 0.75f) * walkSpeed;
-        float wave = waveAmount(martian, partialTick) * (1.0f - walkSpeed);
+        float dying = martian.deathTime > 0 ? Math.min(1.0f, (martian.deathTime + partialTick) / 20.0f) : 0.0f;
+        float alive = 1.0f - dying;
+        float walkSpeed = Math.min(1.0f, martian.walkAnimation.speed(partialTick)) * alive;
+        float crawl = martian.walkAnimation.position(partialTick) * 0.5f;
+        // Пучки тянут попеременно, поэтому туша рывками идёт вперёд на каждом подтягивании
+        float surge = 0.07f * walkSpeed * Mth.sin(2.0f * crawl);
+        float lift = 0.03f * walkSpeed * Math.max(0.0f, Mth.sin(2.0f * crawl));
+        float breath = Mth.sin(time * 0.07f + martian.getId()) * alive;
 
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyYaw));
-        if (martian.deathTime > 0) {
-            // Медленно оседает навзничь
-            float d = Math.min(1.0f, (martian.deathTime + partialTick) / 20.0f);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-85.0f * d * d));
-        }
-        // Шаг слегка подбрасывает корпус, дыхание — едва заметно
-        float bob = Math.abs(Mth.cos(walkPos * 0.75f)) * walkSpeed * 0.04f + 0.006f * Mth.sin(time * 0.1f);
-        poseStack.translate(0.0f, bob, 0.0f);
-
-        drawPart(poseStack, "body", buffer, packedLight, overlay);
+        poseStack.translate(0.0f, lift, -surge);
 
         poseStack.pushPose();
-        pivot(poseStack, 0.0f, 30.0f, 0.2f);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-Mth.clamp(headYaw, -70.0f, 70.0f)));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-Mth.clamp(headPitch, -40.0f, 40.0f)));
-        // Склоняет голову набок, когда машет
-        poseStack.mulPose(Axis.ZP.rotationDegrees(8.0f * wave + 3.0f * Mth.sin(time * 0.05f)));
-        unpivot(poseStack, 0.0f, 30.0f, 0.2f);
-        drawPart(poseStack, "head", buffer, packedLight, overlay);
+        float swell = 1.0f + 0.022f * breath + 0.12f * dying;
+        poseStack.scale(swell, 1.0f + 0.032f * breath - 0.35f * dying, swell);
+        MeshAsset.draw(poseStack, body, buffer, packedLight, overlay, -1);
+        float blink = Math.max(blink(martian, time), dying);
+        drawLid(poseStack, mesh, "lid_l", blink, buffer, packedLight, overlay);
+        drawLid(poseStack, mesh, "lid_r", blink, buffer, packedLight, overlay);
         poseStack.popPose();
 
-        for (int side = 1; side >= -1; side -= 2) {
-            String s = side > 0 ? "l" : "r";
-            // Руки — вразнобой с ногами; правая машет
-            float armSwing = -swing * 28.0f * side;
-            float idle = 3.0f * Mth.sin(time * 0.06f + side);
-            float raise = side < 0 ? wave : 0.0f;
-            poseStack.pushPose();
-            pivot(poseStack, 4.2f * side, 27.4f, 0.2f);
-            poseStack.mulPose(Axis.XP.rotationDegrees(armSwing + idle - 20.0f * raise));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(-side * (6.0f + 140.0f * raise
-                    + 14.0f * raise * Mth.sin(time * 0.35f))));
-            unpivot(poseStack, 4.2f * side, 27.4f, 0.2f);
-            drawPart(poseStack, "arm_" + s, buffer, packedLight, overlay);
-            pivot(poseStack, 4.9f * side, 19.6f, 0.6f);
-            float elbow = -12.0f - 10.0f * walkSpeed - 25.0f * raise * (0.6f + 0.4f * Mth.sin(time * 0.35f));
-            poseStack.mulPose(Axis.XP.rotationDegrees(elbow));
-            unpivot(poseStack, 4.9f * side, 19.6f, 0.6f);
-            drawPart(poseStack, "forearm_" + s, buffer, packedLight, overlay);
-            poseStack.popPose();
-
-            float legSwing = swing * 34.0f * side;
-            poseStack.pushPose();
-            pivot(poseStack, 2.2f * side, 16.0f, 0.2f);
-            poseStack.mulPose(Axis.XP.rotationDegrees(legSwing));
-            unpivot(poseStack, 2.2f * side, 16.0f, 0.2f);
-            drawPart(poseStack, "leg_" + s, buffer, packedLight, overlay);
-            pivot(poseStack, 2.4f * side, 8.6f, -0.5f);
-            // Колено гнётся, когда нога идёт вперёд
-            float knee = Math.max(0.0f, Mth.sin(walkPos * 0.75f * side + 1.2f)) * walkSpeed * 40.0f;
-            poseStack.mulPose(Axis.XP.rotationDegrees(knee));
-            unpivot(poseStack, 2.4f * side, 8.6f, -0.5f);
-            drawPart(poseStack, "shin_" + s, buffer, packedLight, overlay);
-            poseStack.popPose();
+        float[][] roots = tentacleRoots(mesh);
+        TentacleMotion motion = new TentacleMotion(roots, time, walkSpeed, crawl, surge, lift, alive, dying);
+        for (String name : new String[] {"tentacles_l", "tentacles_r"}) {
+            MeshAsset.Part part = mesh.part(name);
+            if (part != null && part.attrsPerVertex() >= 3) {
+                MeshAsset.drawDeformed(poseStack, part, buffer, packedLight, overlay, -1,
+                        (i, p) -> motion.apply(part.attrs(), i, p));
+            }
         }
         poseStack.popPose();
         super.render(martian, entityYaw, partialTick, poseStack, buffers, packedLight);
     }
 
-    /** 0…1: насколько поднята рука для приветствия ближайшему игроку. */
-    private static float waveAmount(MartianEntity martian, float partialTick) {
-        if (martian.deathTime > 0) {
+    /** 0…1: насколько закрыты веки. Моргает раз в 3–6 с, у каждого марсианина свой ритм. */
+    private static float blink(MartianEntity martian, float time) {
+        int period = 60 + Math.floorMod(martian.getId() * 37, 60);
+        float phase = (time + martian.getId() * 13) % period;
+        if (phase >= BLINK_TICKS) {
             return 0.0f;
         }
-        Player player = martian.level().getNearestPlayer(martian, WAVE_FAR);
-        if (player == null || player.isSpectator()) {
-            return 0.0f;
-        }
-        float distance = martian.distanceTo(player);
-        return 1.0f - Mth.clamp((distance - WAVE_NEAR) / (WAVE_FAR - WAVE_NEAR), 0.0f, 1.0f);
+        float close = BLINK_TICKS * 0.35f;
+        return phase < close ? phase / close : 1.0f - (phase - close) / (BLINK_TICKS - close);
     }
 
-    private static void drawPart(PoseStack poseStack, String name, VertexConsumer buffer, int light, int overlay) {
-        MeshAsset.Part part = MeshAsset.MARTIAN.part(name);
-        if (part != null) {
+    /** Веко поворачивается вокруг центра глаза; ось отражена вместе с сеткой, поэтому угол со знаком минус. */
+    private static void drawLid(PoseStack poseStack, MeshAsset mesh, String name, float closed, VertexConsumer buffer,
+                                int light, int overlay) {
+        MeshAsset.Part part = mesh.part(name);
+        float[] pivot = mesh.extra(name);
+        if (part == null) {
+            return;
+        }
+        if (pivot == null || closed <= 0.0f) {
             MeshAsset.draw(poseStack, part, buffer, light, overlay, -1);
+            return;
         }
+        poseStack.pushPose();
+        poseStack.translate(pivot[0], pivot[1], pivot[2]);
+        poseStack.mulPose(new Quaternionf().rotationAxis(-closed * BLINK_ANGLE * Mth.DEG_TO_RAD,
+                pivot[3], pivot[4], pivot[5]));
+        poseStack.translate(-pivot[0], -pivot[1], -pivot[2]);
+        MeshAsset.draw(poseStack, part, buffer, light, overlay, -1);
+        poseStack.popPose();
     }
 
-    /** Шарнир в пикселях генератора: x в сетке отражён. */
-    private static void pivot(PoseStack poseStack, float x, float y, float z) {
-        poseStack.translate(-x * PX, y * PX, z * PX);
+    /** Для каждого щупальца: боковое направление волны (x, z) из направления выноса. */
+    private static float[][] tentacleRoots(MeshAsset mesh) {
+        float[][] roots = new float[TENTACLES][];
+        for (int i = 0; i < TENTACLES; i++) {
+            float[] extra = mesh.extra("tentacle_" + i);
+            roots[i] = extra == null ? new float[] {1.0f, 0.0f} : new float[] {-extra[4], extra[3]};
+        }
+        return roots;
     }
 
-    private static void unpivot(PoseStack poseStack, float x, float y, float z) {
-        poseStack.translate(x * PX, -y * PX, -z * PX);
+    /**
+     * Смещение вершины щупальца: волна бежит от корня к кончику (корень неподвижен); на ходу
+     * пучок выбрасывает кончики вперёд и приподнимает, потом прижимает и тянет назад, а кончики
+     * держатся за землю, пока туша подтягивается.
+     */
+    private record TentacleMotion(float[][] lateral, float time, float walkSpeed, float crawl, float surge,
+                                  float lift, float alive, float dying) {
+        void apply(float[] attrs, int vertex, Vector3f p) {
+            int id = Mth.clamp((int) attrs[vertex * 3], 0, TENTACLES - 1);
+            float along = attrs[vertex * 3 + 1];
+            float dist = attrs[vertex * 3 + 2];
+            float phase = id * 1.7f;
+            float[] side = lateral[id];
+            float groundY = Math.min(p.y, GROUND);
+
+            float sway = (0.10f + 0.06f * walkSpeed) * alive * (float) Math.pow(along, 1.3)
+                    * Mth.sin(time * 0.11f - dist * 2.4f + phase);
+            p.x += side[0] * sway;
+            p.z += side[1] * sway;
+            p.y += 0.07f * alive * (float) Math.pow(along, 1.5) * Mth.sin(time * 0.08f - dist * 1.8f + phase * 1.3f);
+
+            float stroke = crawl + (id < TENTACLES / 2 ? 0.0f : Mth.PI);
+            float reach = (float) Math.pow(along, 1.2) * walkSpeed;
+            p.z -= 0.22f * reach * Mth.sin(stroke);
+            p.y += 0.12f * reach * Math.max(0.0f, Mth.cos(stroke));
+            p.z += surge * along;
+            p.y -= lift * along;
+
+            // Мёртвые щупальца опадают на землю
+            p.y -= p.y * 0.75f * dying * along;
+            p.y = Math.max(p.y, groundY);
+        }
     }
 
     @Override

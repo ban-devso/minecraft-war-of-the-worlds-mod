@@ -11,6 +11,7 @@ import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.SwordItem;
 import ru.ban.wotw.item.FieldGunItem;
 import ru.ban.wotw.item.HandHeatRayItem;
+import ru.ban.wotw.item.LinkTerminalItem;
 import ru.ban.wotw.item.MartianAlloy;
 import ru.ban.wotw.item.RepairPartItem;
 import ru.ban.wotw.item.ShellItem;
@@ -33,7 +34,7 @@ public final class WotwItems {
 
     public static final DeferredItem<DeferredSpawnEggItem> MARTIAN_SPAWN_EGG = ITEMS.registerItem(
             "martian_spawn_egg",
-            props -> new DeferredSpawnEggItem(WotwEntities.MARTIAN, 0x9EAAAC, 0x24202E, props),
+            props -> new DeferredSpawnEggItem(WotwEntities.MARTIAN, 0xB8AC8A, 0x4A1810, props),
             new Item.Properties());
 
     public static final DeferredItem<BlockItem> BLACK_POWDER = ITEMS.registerSimpleBlockItem(WotwBlocks.BLACK_POWDER);
@@ -92,6 +93,9 @@ public final class WotwItems {
     /** Ручной тепловой луч — трофей из разобранной машины. */
     public static final DeferredItem<HandHeatRayItem> HAND_HEAT_RAY = ITEMS.registerItem("hand_heat_ray",
             HandHeatRayItem::new, new Item.Properties().durability(600).fireResistant());
+
+    public static final DeferredItem<LinkTerminalItem> LINK_TERMINAL = ITEMS.registerItem("link_terminal",
+            LinkTerminalItem::new, new Item.Properties().stacksTo(1));
 
     private static DeferredItem<ArmorItem> armor(String name, ArmorItem.Type type) {
         return ITEMS.registerItem(name, props -> new ArmorItem(MartianAlloy.ARMOR, type, props),

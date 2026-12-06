@@ -159,7 +159,7 @@ configurations {
 }
 
 dependencies {
-    referenceMod 'curse.maven:ground-zero-tripods-1802816:10040987'
+    referenceMod 'curse.maven:ground-zero-tripods-1802816:10063491'
 
     // GeckoLib: models, bones and animations for the tripod, Martians and the cylinder
     implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"

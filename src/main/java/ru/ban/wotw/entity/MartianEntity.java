@@ -18,11 +18,12 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import ru.ban.wotw.config.WotwConfig;
 
 /**
- * Марсианин: высокий тонкий гуманоид, держится у своего цилиндра и собирает машину.
- * Сам не нападает, подошедших разглядывает и машет им; раненый убегает.
+ * Марсианин по роману: огромная голова-туша на шестнадцати щупальцах, держится у своего
+ * цилиндра и собирает машину. Сам не нападает, подошедших разглядывает; раненый уползает.
  * Не исчезает вдали от игрока: его гибель срывает вторжение.
  */
 public class MartianEntity extends PathfinderMob {
@@ -30,6 +31,8 @@ public class MartianEntity extends PathfinderMob {
     private static final long TICKS_PER_DAY = 24000L;
     private static final int SICK_INTERVAL = 40;
     private static final float SICK_DAMAGE = 3.0f;
+    /** Щупальца раскинуты на 2,5–3 блока от туши: рамка отсечения рендера шире хитбокса. */
+    private static final double TENTACLE_REACH = 2.8;
 
     private long bornAt = Long.MIN_VALUE;
 
@@ -74,6 +77,11 @@ public class MartianEntity extends PathfinderMob {
         if (now - bornAt >= WotwConfig.MICROBE_DAYS.get() * TICKS_PER_DAY && tickCount % SICK_INTERVAL == 0) {
             hurt(damageSources().wither(), SICK_DAMAGE);
         }
+    }
+
+    @Override
+    public AABB getBoundingBoxForCulling() {
+        return getBoundingBox().inflate(TENTACLE_REACH, 0.2, TENTACLE_REACH);
     }
 
     /** Отладка: состарить на ticks тиков. */

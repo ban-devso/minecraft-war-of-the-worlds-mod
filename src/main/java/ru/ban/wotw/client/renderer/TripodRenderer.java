@@ -121,8 +121,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
                        MultiBufferSource bufferSource, int packedLight) {
         night = LampRenderer.nightFactor(tripod, partialTick);
         // Пилот в виде из колпака смотрит на «экран»: своя машина не рисуется, ничто не заслоняет обзор
-        cockpit = PilotClient.piloted() == tripod
-                && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        Minecraft mc = Minecraft.getInstance();
+        cockpit = PilotClient.piloted() == tripod && mc.options.getCameraType().isFirstPerson()
+                && mc.getCameraEntity() == mc.player;
         grabbingTentacle = tripod.grabPhase() != TentacleGrab.Phase.IDLE
                 ? "tentacle_" + tripod.grabTentacle() + "_seg_" : null;
         boolean falling = tripod.isDowned();
@@ -152,6 +153,8 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
         }
         Vec3 camera = entityRenderDispatcher.camera.getPosition();
         LampRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
+                night);
+        ProbeRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 night);
         Vec3 muzzle = ((TripodModel) getGeoModel()).renderedMuzzle();
         HeatRayRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,

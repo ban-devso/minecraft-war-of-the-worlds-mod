@@ -89,6 +89,14 @@ public final class WotwConfig {
             .comment("Время подъёма пойманного в клетку, тиков")
             .defineInRange("tentacleLiftTicks", 40, 5, 200);
 
+    public static final ModConfigSpec.IntValue CAMERA_RANGE = BUILDER
+            .comment("Как далеко от машины может уползти камера-щупальце, блоков")
+            .defineInRange("cameraRange", 32, 8, 96);
+
+    public static final ModConfigSpec.BooleanValue CAMERA_LAMP_LIGHT = BUILDER
+            .comment("Фонарь камеры по-настоящему освещает мир (невидимые блоки света в воздухе)")
+            .define("cameraLampLight", true);
+
     static {
         BUILDER.pop().push("invasion");
     }

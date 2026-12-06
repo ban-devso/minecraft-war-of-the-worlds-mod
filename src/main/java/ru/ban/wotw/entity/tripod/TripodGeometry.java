@@ -58,6 +58,8 @@ public final class TripodGeometry {
             new Vec3(6.5000, 116, 11.2583),
             new Vec3(13.0000, 116, 0.0000),
             new Vec3(6.5000, 116, -11.2583));
+    /** Корень щупальца с камерой: спереди под колпаком, между передними щупальцами. */
+    public static final Vec3 PROBE_ROOT_PX = new Vec3(0, 116, -15);
     /** Сиденья seat_0..3 в клетке: пленник стоит здесь ногами. */
     public static final List<Vec3> CAGE_SEATS_PX = List.of(
             new Vec3(3.5, 113, 20.5),

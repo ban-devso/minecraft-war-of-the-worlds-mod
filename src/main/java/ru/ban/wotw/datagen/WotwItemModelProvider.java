@@ -30,6 +30,7 @@ final class WotwItemModelProvider extends ItemModelProvider {
         basicItem(WotwItems.MARTIAN_CHESTPLATE.get());
         basicItem(WotwItems.MARTIAN_LEGGINGS.get());
         basicItem(WotwItems.MARTIAN_BOOTS.get());
+        basicItem(WotwItems.LINK_TERMINAL.get());
         handheldItem(WotwItems.MARTIAN_SWORD.get());
         handheldItem(WotwItems.MARTIAN_PICKAXE.get());
         handheldItem(WotwItems.MARTIAN_AXE.get());

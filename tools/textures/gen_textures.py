@@ -302,6 +302,27 @@ def hand_heat_ray():
     return px
 
 
+def link_terminal():
+    """Терминал связи: вырванный из машины блок с зелёным экраном и антенной."""
+    px = [[(0, 0, 0, 0)] * SIZE for _ in range(SIZE)]
+    for y in range(4, 15):
+        for x in range(3, 13):
+            edge = x in (3, 12) or y in (4, 14)
+            k = 0.85 + 0.25 * noise(x, y, 97)
+            c = EDGE if edge else ALLOY_DARK
+            px[y][x] = tuple(min(255, int(v * k)) for v in c) + (255,)
+    for y in range(6, 11):
+        for x in range(5, 11):
+            g = 0.75 + 0.25 * ((y % 2) == 0)
+            px[y][x] = (int(60 * g), int(230 * g), int(110 * g), 255)
+    for x in (5, 7, 9):
+        px[12][x] = ALLOY + (255,)
+    for y in range(0, 4):
+        px[y][11] = EDGE + (255,)
+    px[0][11] = (120, 255, 150, 255)
+    return px
+
+
 def armor_layer(legs):
     """Слой брони 64×32: сплав пластинами с заклёпками по всей развёртке."""
     w, h = 64, 32
@@ -368,6 +389,8 @@ def main(assets):
         f.write(png(alloy_scrap()))
     with open(f"{assets}/textures/item/hand_heat_ray.png", "wb") as f:
         f.write(png(hand_heat_ray()))
+    with open(f"{assets}/textures/item/link_terminal.png", "wb") as f:
+        f.write(png(link_terminal()))
     os.makedirs(f"{assets}/textures/models/armor", exist_ok=True)
     for layer, legs in ((1, 0), (2, 1)):
         with open(f"{assets}/textures/models/armor/martian_alloy_layer_{layer}.png", "wb") as f:

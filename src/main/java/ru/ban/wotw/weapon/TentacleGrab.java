@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -38,6 +39,8 @@ public final class TentacleGrab {
     private static final int COOLDOWN_TICKS = 60;
     private static final int ESCAPE_PRESSES = 12;
     private static final int ESCAPE_WINDOW_TICKS = 60;
+    private static final int HINT_INTERVAL = 10;
+    public static final String KEY_STRUGGLE = "message.wotw.cage.struggle";
 
     private final TripodEntity owner;
     private final Map<UUID, Struggle> struggles = new HashMap<>();
@@ -98,7 +101,7 @@ public final class TentacleGrab {
 
     public boolean canGrab(LivingEntity target) {
         if (phase != Phase.IDLE || cooldown > 0 || target.isPassenger() || target instanceof TripodEntity
-                || target.getTags().contains(TripodEntity.FED_TAG)) {
+                || target.getTags().contains(TripodEntity.FED_TAG) || isUntouchable(target)) {
             return false;
         }
         if (owner.cageCount() >= WotwConfig.CAGE_CAPACITY.get()) {
@@ -112,6 +115,11 @@ public final class TentacleGrab {
         double dx = center.x - root.x;
         double dz = center.z - root.z;
         return dx * dx + dz * dz < range * range && root.distanceToSqr(center) < reach * reach;
+    }
+
+    /** Творческий режим и наблюдатель машину не интересуют, как и обычных мобов. */
+    public static boolean isUntouchable(Entity entity) {
+        return entity instanceof Player player && (player.isCreative() || player.isSpectator());
     }
 
     /** Машина приседает, пока щупальце тянется и поднимает добычу. */
@@ -223,7 +231,7 @@ public final class TentacleGrab {
 
     private void tickStruggles() {
         for (Entity passenger : owner.getPassengers()) {
-            if (!(passenger instanceof Player player)) {
+            if (!(passenger instanceof Player player) || owner.isPilot(player)) {
                 continue;
             }
             Struggle s = struggles.computeIfAbsent(player.getUUID(), id -> new Struggle());
@@ -235,6 +243,9 @@ public final class TentacleGrab {
                 s.presses++;
             }
             s.wasJumping = player.jumping;
+            if (owner.tickCount % HINT_INTERVAL == 0 || player.jumping) {
+                player.displayClientMessage(Component.translatable(KEY_STRUGGLE, s.presses, ESCAPE_PRESSES), true);
+            }
             if (s.presses >= ESCAPE_PRESSES) {
                 struggles.remove(player.getUUID());
                 drop(player);

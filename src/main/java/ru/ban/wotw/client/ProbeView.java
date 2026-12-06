@@ -1,0 +1,122 @@
+package ru.ban.wotw.client;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Marker;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import ru.ban.wotw.WotwMod;
+import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.entity.TripodPilot;
+import ru.ban.wotw.weapon.ProbeCamera;
+
+/**
+ * Вид из камеры на щупальце: когда пилот выбрал камеру и она легла на землю, кадр
+ * переходит в неё. Точка обзора — невидимый маркер перед линзой; поворачивает его
+ * взгляд пилота (мышь крутит самого игрока, сидящего в колпаке).
+ */
+@EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
+public final class ProbeView {
+    /** Обзор у линзы; ближе половины коробки камеры, иначе у стены кадр заглянет за неё. */
+    private static final double LENS_OFFSET = 0.15;
+
+    private static Marker eye;
+    private static TripodEntity viewing;
+    private static CameraType savedCamera;
+    private static int ticks;
+
+    private ProbeView() {
+    }
+
+    /** Кадр сейчас идёт из камеры этой машины. */
+    public static boolean isViewing(TripodEntity tripod) {
+        return eye != null && viewing == tripod && Minecraft.getInstance().getCameraEntity() == eye;
+    }
+
+    public static boolean active() {
+        return eye != null && Minecraft.getInstance().getCameraEntity() == eye;
+    }
+
+    /** Сколько тиков идёт передача с камеры: для эффекта переключения. */
+    public static int ticks() {
+        return ticks;
+    }
+
+    @SubscribeEvent
+    static void onTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        TripodEntity tripod = PilotClient.piloted();
+        boolean wanted = tripod != null && mc.player != null && mc.level != null
+                && PilotClient.weapon() == TripodPilot.Weapon.CAMERA
+                && tripod.probeState() == ProbeCamera.State.ACTIVE;
+        if (!wanted) {
+            stop(mc);
+            return;
+        }
+        if (eye == null || viewing != tripod) {
+            start(mc, tripod);
+        }
+        ticks++;
+        Vec3 at = lensPoint(tripod, 1.0f);
+        eye.xo = eye.getX();
+        eye.yo = eye.getY();
+        eye.zo = eye.getZ();
+        eye.setPos(at.x, at.y, at.z);
+        eye.setYRot(mc.player.getYRot());
+        eye.setXRot(mc.player.getXRot());
+        eye.yRotO = mc.player.yRotO;
+        eye.xRotO = mc.player.xRotO;
+    }
+
+    private static Vec3 lensPoint(TripodEntity tripod, float partialTick) {
+        Vec3 look = Vec3.directionFromRotation(tripod.probePitch(), tripod.probeYaw());
+        return tripod.probePosition(partialTick).add(look.scale(LENS_OFFSET));
+    }
+
+    private static void start(Minecraft mc, TripodEntity tripod) {
+        stop(mc);
+        eye = new Marker(EntityType.MARKER, mc.level);
+        Vec3 at = lensPoint(tripod, 1.0f);
+        eye.setPos(at.x, at.y, at.z);
+        eye.xo = at.x;
+        eye.yo = at.y;
+        eye.zo = at.z;
+        viewing = tripod;
+        ticks = 0;
+        savedCamera = mc.options.getCameraType();
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        mc.setCameraEntity(eye);
+    }
+
+    private static void stop(Minecraft mc) {
+        if (eye == null) {
+            return;
+        }
+        if (mc.getCameraEntity() == eye) {
+            mc.setCameraEntity(mc.player);
+        }
+        if (savedCamera != null) {
+            mc.options.setCameraType(savedCamera);
+        }
+        eye = null;
+        viewing = null;
+        savedCamera = null;
+        ticks = 0;
+    }
+
+    /** Поворот кадра — сразу по мыши, без задержки тика. */
+    @SubscribeEvent
+    static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (active() && mc.player != null) {
+            float partialTick = (float) event.getPartialTick();
+            event.setYaw(mc.player.getViewYRot(partialTick));
+            event.setPitch(mc.player.getViewXRot(partialTick));
+        }
+    }
+}

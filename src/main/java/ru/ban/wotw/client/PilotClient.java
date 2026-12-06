@@ -33,6 +33,7 @@ import java.util.Set;
  * Пилот на клиенте: как в референсе — W идти туда, куда смотришь, ЛКМ огонь
  * выбранным оружием, ПКМ/колесо — смена оружия, пробел — «улла», Shift — выход;
  * плюс G — открыть клетку и V — вид из колпака / третье лицо. Штатный HUD прячется.
+ * С камерой WASD и мышь водят её, пробел/Shift — выше/ниже, ЛКМ — фонарь.
  */
 @EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
 public final class PilotClient {
@@ -91,6 +92,9 @@ public final class PilotClient {
             cageQueued = true;
         }
         while (VIEW.consumeClick()) {
+            if (ProbeView.active()) {
+                continue;
+            }
             mc.options.setCameraType(mc.options.getCameraType().isFirstPerson()
                     ? CameraType.THIRD_PERSON_BACK : CameraType.FIRST_PERSON);
         }
@@ -101,6 +105,18 @@ public final class PilotClient {
         if (cageQueued) {
             buttons |= TripodPilot.BUTTON_CAGE;
             cageQueued = false;
+        }
+        if (weapon() == TripodPilot.Weapon.CAMERA && mc.screen == null) {
+            if (mc.options.keyJump.isDown()) {
+                buttons |= TripodPilot.BUTTON_RISE;
+            }
+            if (mc.options.keyShift.isDown()) {
+                buttons |= TripodPilot.BUTTON_SINK;
+            }
+            buttons |= mc.options.keyUp.isDown() ? TripodPilot.BUTTON_FORWARD : 0;
+            buttons |= mc.options.keyDown.isDown() ? TripodPilot.BUTTON_BACK : 0;
+            buttons |= mc.options.keyLeft.isDown() ? TripodPilot.BUTTON_LEFT : 0;
+            buttons |= mc.options.keyRight.isDown() ? TripodPilot.BUTTON_RIGHT : 0;
         }
         PacketDistributor.sendToServer(new PilotInputPayload((byte) buttons, (byte) weapon));
     }
@@ -133,8 +149,9 @@ public final class PilotClient {
     @SubscribeEvent
     static void onRenderLiving(RenderLivingEvent.Pre<?, ?> event) {
         TripodEntity tripod = piloted();
+        Minecraft mc = Minecraft.getInstance();
         if (tripod != null && event.getEntity().getVehicle() == tripod && !tripod.isPilot(event.getEntity())
-                && Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+                && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player) {
             event.setCanceled(true);
         }
     }

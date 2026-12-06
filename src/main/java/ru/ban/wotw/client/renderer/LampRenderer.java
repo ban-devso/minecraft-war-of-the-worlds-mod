@@ -74,7 +74,7 @@ final class LampRenderer {
     }
 
     /** Конус света: яркий у фонаря, к концу гаснет; поверхность видна с обеих сторон. */
-    private static void cone(VertexConsumer buffer, Matrix4f pose, Vec3 apex, Vec3 dir, double length,
+    static void cone(VertexConsumer buffer, Matrix4f pose, Vec3 apex, Vec3 dir, double length,
                              double spread, float alpha) {
         Vec3 helper = Math.abs(dir.y) > 0.9 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
         Vec3 u = dir.cross(helper).normalize();

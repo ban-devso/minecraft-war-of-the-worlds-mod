@@ -16,15 +16,24 @@ import ru.ban.wotw.entity.tripod.TripodGeometry;
  * Управление машиной пилотом (сервер). Ход и прыжок приходят штатным вводом
  * пассажира, кнопки оружия и выбранное оружие — пакетом PilotInputPayload каждый тик.
  * W — идти туда, куда смотрит пилот; ЛКМ — огонь выбранным оружием;
- * пробел — «улла»; G — открыть клетку.
+ * пробел — «улла»; G — открыть клетку. С камерой машина стоит, а ввод управляет
+ * камерой: WASD ползти, пробел/Shift выше/ниже, ЛКМ фонарь; смена оружия её сворачивает.
  */
 public final class TripodPilot {
     public enum Weapon {
-        RAY, SMOKE, TENTACLE
+        RAY, SMOKE, TENTACLE, CAMERA
     }
 
     public static final int BUTTON_FIRE = 1;
     public static final int BUTTON_CAGE = 2;
+    /** Камера выше / ниже: Shift пассажира сервер сам сбрасывает, поэтому шлём своими кнопками. */
+    public static final int BUTTON_RISE = 4;
+    public static final int BUTTON_SINK = 8;
+    /** WASD для камеры: когда кадр идёт из камеры, клиент не переносит клавиши во ввод игрока. */
+    public static final int BUTTON_FORWARD = 16;
+    public static final int BUTTON_BACK = 32;
+    public static final int BUTTON_LEFT = 64;
+    public static final int BUTTON_RIGHT = 128;
 
     private static final double AIM_RANGE = 128.0;
     private static final int SMOKE_COOLDOWN = 60;
@@ -61,6 +70,9 @@ public final class TripodPilot {
 
     /** W — шаг к направлению взгляда (корпус доворачивает), S — медленно назад. */
     Vec3 steer(Vec3 base, Player pilot) {
+        if (weapon == Weapon.CAMERA) {
+            return Vec3.ZERO;
+        }
         float throttle = pilot.zza;
         if (Math.abs(throttle) < 0.01f) {
             return Vec3.ZERO;
@@ -76,6 +88,17 @@ public final class TripodPilot {
         boolean cagePressed = (buttons & BUTTON_CAGE) != 0 && (previous & BUTTON_CAGE) == 0;
         previous = buttons;
 
+        if (weapon == Weapon.CAMERA) {
+            tripod.probe().deploy(level);
+            tripod.probe().tick(level, axis(BUTTON_FORWARD, BUTTON_BACK), axis(BUTTON_LEFT, BUTTON_RIGHT),
+                    (buttons & BUTTON_RISE) != 0,
+                    (buttons & BUTTON_SINK) != 0, pilot.getYRot(), pilot.getXRot(), firePressed);
+            // Колпак следит за своей камерой
+            aim = tripod.probe().position();
+        } else {
+            tripod.probe().retract();
+            tripod.probe().tick(level, 0.0f, 0.0f, false, false, 0.0f, 0.0f, false);
+        }
         switch (weapon) {
             case RAY -> {
                 if (fire && !tripod.isRayBroken()) {
@@ -93,16 +116,22 @@ public final class TripodPilot {
                     grabNear(level, pilot);
                 }
             }
+            case CAMERA -> {
+            }
         }
         if (cagePressed) {
             tripod.grab().releasePrisoners();
         }
-        boolean jumping = pilot.jumping;
+        boolean jumping = pilot.jumping && weapon != Weapon.CAMERA;
         if (jumping && !wasJumping && tripod.tickCount >= hornReadyTick) {
             hornReadyTick = tripod.tickCount + HORN_COOLDOWN;
             tripod.hoot();
         }
         wasJumping = jumping;
+    }
+
+    private float axis(int positive, int negative) {
+        return ((buttons & positive) != 0 ? 1.0f : 0.0f) - ((buttons & negative) != 0 ? 1.0f : 0.0f);
     }
 
     private Vec3 lookPoint(ServerLevel level, Player pilot) {

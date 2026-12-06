@@ -30,11 +30,13 @@ public final class MeshAsset {
     public static final MeshAsset FIELD_GUN = new MeshAsset("mesh/field_gun.json");
     public static final MeshAsset CYLINDER = new MeshAsset("mesh/cylinder.json");
     public static final MeshAsset MARTIAN = new MeshAsset("mesh/martian.json");
+    public static final MeshAsset PROBE = new MeshAsset("mesh/probe.json");
     public static final ResourceManagerReloadListener RELOAD = manager -> {
         TRIPOD.parts = null;
         FIELD_GUN.parts = null;
         CYLINDER.parts = null;
         MARTIAN.parts = null;
+        PROBE.parts = null;
     };
 
     private static final Vector3f POSITION = new Vector3f();
@@ -42,12 +44,26 @@ public final class MeshAsset {
 
     private final ResourceLocation location;
     private Map<String, Part> parts;
+    private Map<String, float[]> extras;
 
-    /** Вершины по четыре на квад: позиции xyz, нормали xyz, UV; shades — запечённое затенение или null. */
-    public record Part(float[] positions, float[] normals, float[] uvs, float[] shades) {
+    /**
+     * Вершины по четыре на квад: позиции xyz, нормали xyz, UV; shades — запечённое затенение или null;
+     * attrs — свои атрибуты вершин генератора (по attrsPerVertex на вершину) или null.
+     */
+    public record Part(float[] positions, float[] normals, float[] uvs, float[] shades, float[] attrs) {
         public int vertexCount() {
             return positions.length / 3;
         }
+
+        public int attrsPerVertex() {
+            return attrs == null ? 0 : attrs.length / vertexCount();
+        }
+    }
+
+    /** Смещает вершину i в пространстве сетки перед позой. */
+    @FunctionalInterface
+    public interface Deformer {
+        void apply(int vertex, Vector3f position);
     }
 
     private MeshAsset(String path) {
@@ -56,9 +72,17 @@ public final class MeshAsset {
 
     public Part part(String name) {
         if (parts == null) {
-            parts = load();
+            load();
         }
         return parts.get(name);
+    }
+
+    /** Именованные числа генератора (шарниры, корни), null — нет такого. */
+    public float[] extra(String name) {
+        if (parts == null) {
+            load();
+        }
+        return extras.get(name);
     }
 
     /** Рисует часть в текущей позе (только с потока рендера). */
@@ -72,6 +96,26 @@ public final class MeshAsset {
         float[] shades = part.shades();
         for (int i = 0, count = part.vertexCount(); i < count; i++) {
             pose.transformPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], POSITION);
+            normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], NORMAL).normalize();
+            int vertexColour = shades == null ? colour : shade(colour, shades[i]);
+            buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, vertexColour, uv[i * 2], uv[i * 2 + 1],
+                    overlay, light, NORMAL.x, NORMAL.y, NORMAL.z);
+        }
+    }
+
+    /** Как draw, но каждую вершину сначала сдвигает deformer (в пространстве сетки). */
+    public static void drawDeformed(PoseStack poseStack, Part part, VertexConsumer buffer, int light, int overlay,
+                                    int colour, Deformer deformer) {
+        Matrix4f pose = poseStack.last().pose();
+        Matrix3f normalMatrix = poseStack.last().normal();
+        float[] p = part.positions();
+        float[] n = part.normals();
+        float[] uv = part.uvs();
+        float[] shades = part.shades();
+        for (int i = 0, count = part.vertexCount(); i < count; i++) {
+            POSITION.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+            deformer.apply(i, POSITION);
+            pose.transformPosition(POSITION);
             normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], NORMAL).normalize();
             int vertexColour = shades == null ? colour : shade(colour, shades[i]);
             buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, vertexColour, uv[i * 2], uv[i * 2 + 1],
@@ -97,20 +141,28 @@ public final class MeshAsset {
         }
     }
 
-    private Map<String, Part> load() {
-        Map<String, Part> result = new HashMap<>();
+    private void load() {
+        Map<String, Part> loadedParts = new HashMap<>();
+        Map<String, float[]> loadedExtras = new HashMap<>();
         try (Reader reader = Minecraft.getInstance().getResourceManager().openAsReader(location)) {
-            JsonObject json = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("parts");
-            for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("parts").entrySet()) {
                 JsonObject part = entry.getValue().getAsJsonObject();
-                result.put(entry.getKey(), new Part(floats(part.getAsJsonArray("v")),
+                loadedParts.put(entry.getKey(), new Part(floats(part.getAsJsonArray("v")),
                         floats(part.getAsJsonArray("n")), floats(part.getAsJsonArray("uv")),
-                        part.has("s") ? floats(part.getAsJsonArray("s")) : null));
+                        part.has("s") ? floats(part.getAsJsonArray("s")) : null,
+                        part.has("a") ? floats(part.getAsJsonArray("a")) : null));
+            }
+            if (root.has("extras")) {
+                for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("extras").entrySet()) {
+                    loadedExtras.put(entry.getKey(), floats(entry.getValue().getAsJsonArray()));
+                }
             }
         } catch (IOException | RuntimeException e) {
             WotwMod.LOGGER.error("mesh {} not loaded", location, e);
         }
-        return result;
+        extras = loadedExtras;
+        parts = loadedParts;
     }
 
     private static float[] floats(JsonArray array) {

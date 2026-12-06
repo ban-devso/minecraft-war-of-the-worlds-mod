@@ -1,5 +1,7 @@
 package ru.ban.wotw.client;
 
+import java.util.Random;
+
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -8,11 +10,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.config.WotwClientConfig;
+import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.TripodPilot;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
@@ -42,6 +47,17 @@ public final class PilotHud {
     public static final String KEY_CAGE = P + "cage";
     public static final String KEY_LIFE = P + "life";
     public static final String KEY_CONTROLS = P + "controls";
+    public static final String KEY_CAMERA = P + "camera";
+    public static final String KEY_DEPLOYING = P + "deploying";
+    public static final String KEY_LINKED = P + "linked";
+    public static final String KEY_STOWING = P + "stowing";
+    public static final String KEY_PROBE_TITLE = P + "probe.title";
+    public static final String KEY_PROBE_RANGE = P + "probe.range";
+    public static final String KEY_PROBE_HEIGHT = P + "probe.height";
+    public static final String KEY_PROBE_LAMP_ON = P + "probe.lamp_on";
+    public static final String KEY_PROBE_LAMP_OFF = P + "probe.lamp_off";
+    public static final String KEY_PROBE_SWITCH = P + "probe.switch";
+    public static final String KEY_PROBE_CONTROLS = P + "probe.controls";
 
     private static final int LID_TICKS = 24;
     private static final int LINK_SHOW_FROM = 20;
@@ -62,6 +78,10 @@ public final class PilotHud {
     private static final int BEZEL = 0xF0080A09;
     private static final int FRAME = 0x9070B080;
     private static final int SCANLINE = 0x12000000;
+    private static final int PROBE_TINT = 0x30A01010;
+    private static final int PROBE_TEXT = 0xFFFF9A88;
+    private static final int PROBE_DIM = 0xFFC07468;
+    private static final float PROBE_SWITCH_TICKS = 18.0f;
 
     private PilotHud() {
     }
@@ -80,6 +100,10 @@ public final class PilotHud {
         int w = g.guiWidth();
         int h = g.guiHeight();
         float time = PilotClient.linkedTicks() + delta.getGameTimeDeltaPartialTick(true);
+        if (ProbeView.active()) {
+            probe(g, font, tripod, w, h, ProbeView.ticks() + delta.getGameTimeDeltaPartialTick(true));
+            return;
+        }
 
         if (mc.options.getCameraType().isFirstPerson()) {
             screen(g, w, h, time);
@@ -142,6 +166,70 @@ public final class PilotHud {
         }
         g.fillGradient(bezel, bezel, w - bezel, bezel + 24, 0x50061008, 0x00061008);
         g.fillGradient(bezel, h - bezel - 30, w - bezel, h - bezel, 0x00061008, 0x60061008);
+    }
+
+    /**
+     * Вид из камеры: красноватое стекло, строки развёртки и затемнённые края, дистанция до
+     * машины и высота над полом, фонарь, строка клавиш. При переходе — помехи и надпись.
+     */
+    private static void probe(GuiGraphics g, Font font, TripodEntity tripod, int w, int h, float time) {
+        g.fill(0, 0, w, h, PROBE_TINT);
+        for (int y = 0; y < h; y += SCANLINE_STEP) {
+            g.fill(0, y, w, y + 1, SCANLINE);
+        }
+        g.fillGradient(0, 0, w, h / 5, 0xA0100000, 0x00100000);
+        g.fillGradient(0, h - h / 5, w, h, 0x00100000, 0xA0100000);
+        g.fill(0, 0, w / 14, h, 0x50100000);
+        g.fill(w - w / 14, 0, w, h, 0x50100000);
+        int cx = w / 2;
+        int cy = h / 2;
+        g.fill(cx - 6, cy, cx - 2, cy + 1, PROBE_TEXT);
+        g.fill(cx + 3, cy, cx + 7, cy + 1, PROBE_TEXT);
+        g.fill(cx, cy - 6, cx + 1, cy - 2, PROBE_TEXT);
+        g.fill(cx, cy + 3, cx + 1, cy + 7, PROBE_TEXT);
+
+        Vec3 at = tripod.probePosition(1.0f);
+        int range = WotwConfig.CAMERA_RANGE.get();
+        double distance = Math.sqrt(at.subtract(tripod.position()).horizontalDistanceSqr());
+        int y = 10;
+        small(g, font, Component.translatable(KEY_PROBE_TITLE).getString(), 10, y, PROBE_TEXT, -1);
+        small(g, font, Component.translatable(KEY_PROBE_RANGE, String.format("%.1f", distance), range).getString(),
+                10, y + 10, distance > range - 2 ? AMBER : PROBE_DIM, -1);
+        bar(g, 10, y + 20, 60, 2, (float) Math.min(1.0, distance / range), distance > range - 2 ? AMBER : PROBE_TEXT);
+        small(g, font, Component.translatable(KEY_PROBE_HEIGHT,
+                String.format("%.1f", at.y - groundBelow(tripod, at))).getString(), 10, y + 26, PROBE_DIM, -1);
+        boolean lamp = tripod.probeLamp();
+        small(g, font, Component.translatable(lamp ? KEY_PROBE_LAMP_ON : KEY_PROBE_LAMP_OFF).getString(), w - 10, y,
+                lamp ? AMBER : PROBE_DIM, 1);
+        small(g, font, Component.translatable(KEY_PROBE_CONTROLS).getString(), cx, h - 10, PROBE_DIM, 0);
+        if (time < PROBE_SWITCH_TICKS) {
+            noise(g, w, h, time);
+        }
+    }
+
+    /** Помехи переключения на камеру: полосы шума гаснут за PROBE_SWITCH_TICKS. */
+    private static void noise(GuiGraphics g, int w, int h, float time) {
+        float fade = 1.0f - time / PROBE_SWITCH_TICKS;
+        g.fill(0, 0, w, h, alpha(0xFF000000, fade * 0.85f));
+        long seed = (long) (time * 7);
+        Random random = new Random(seed);
+        for (int i = 0; i < 90; i++) {
+            int y = random.nextInt(h);
+            int x = random.nextInt(w);
+            int len = 20 + random.nextInt(w / 3);
+            int grey = 120 + random.nextInt(120);
+            g.fill(x, y, Math.min(w, x + len), y + 1 + random.nextInt(2),
+                    alpha(0xFF000000 | grey << 16 | grey << 8 | grey, fade));
+        }
+        Font font = Minecraft.getInstance().font;
+        small(g, font, Component.translatable(KEY_PROBE_SWITCH).getString(), w / 2, h / 2 - 20,
+                alpha(PROBE_TEXT, Math.min(1.0f, fade * 2.0f)), 0);
+    }
+
+    private static double groundBelow(TripodEntity tripod, Vec3 at) {
+        HitResult hit = tripod.level().clip(new ClipContext(at, at.subtract(0.0, 24.0, 0.0), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, tripod));
+        return hit.getType() == HitResult.Type.MISS ? at.y - 24.0 : hit.getLocation().y;
     }
 
     private static void vignette(GuiGraphics g, int w, int h) {
@@ -226,6 +314,7 @@ public final class PilotHud {
                 case RAY -> KEY_RAY;
                 case SMOKE -> KEY_SMOKE;
                 case TENTACLE -> KEY_TENTACLE;
+                case CAMERA -> KEY_CAMERA;
             }).getString();
             String text = on ? "▸ " + name + "  " + status(tripod, weapon) : name;
             small(g, font, text, right, y + line * 9, on ? statusColour(tripod, weapon) : DIM, 1);
@@ -244,6 +333,11 @@ public final class PilotHud {
             };
             case SMOKE -> tripod.smokeCooldown() > 0 ? KEY_COOLING : KEY_READY;
             case TENTACLE -> tripod.grabPhase() == TentacleGrab.Phase.IDLE ? KEY_READY : KEY_REACHING;
+            case CAMERA -> switch (tripod.probeState()) {
+                case STOWED, LOWERING -> KEY_DEPLOYING;
+                case ACTIVE -> KEY_LINKED;
+                case RETRACTING -> KEY_STOWING;
+            };
         };
         return Component.translatable(key).getString();
     }

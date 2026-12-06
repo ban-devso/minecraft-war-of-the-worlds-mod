@@ -44,6 +44,7 @@ public final class WotwCreativeTabs {
                         output.accept(WotwItems.MARTIAN_LEGGINGS.get());
                         output.accept(WotwItems.MARTIAN_BOOTS.get());
                         output.accept(WotwItems.HAND_HEAT_RAY.get());
+                        output.accept(WotwItems.LINK_TERMINAL.get());
                     })
                     .build());
 

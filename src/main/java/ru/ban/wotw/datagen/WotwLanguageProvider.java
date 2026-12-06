@@ -20,6 +20,8 @@ import ru.ban.wotw.client.PilotHud;
 import ru.ban.wotw.client.TripodHealthHud;
 import ru.ban.wotw.entity.CylinderEntity;
 import ru.ban.wotw.entity.TripodEntity;
+import ru.ban.wotw.item.LinkTerminalItem;
+import ru.ban.wotw.weapon.TentacleGrab;
 
 /** Обе локали в одной таблице, чтобы ключи не расходились. */
 final class WotwLanguageProvider extends LanguageProvider {
@@ -70,6 +72,11 @@ final class WotwLanguageProvider extends LanguageProvider {
                 "Поножи из марсианского сплава");
         add(WotwItems.MARTIAN_BOOTS.get().getDescriptionId(), "Martian Alloy Boots", "Ботинки из марсианского сплава");
         add(WotwItems.HAND_HEAT_RAY.get().getDescriptionId(), "Hand Heat-Ray", "Ручной тепловой луч");
+        add(WotwItems.LINK_TERMINAL.get().getDescriptionId(), "Link Terminal", "Терминал связи");
+        add(TentacleGrab.KEY_STRUGGLE, "Caged! Mash JUMP to break free: %s/%s",
+                "Вы в клетке! Жмите ПРЫЖОК, чтобы вырваться: %s/%s");
+        add(LinkTerminalItem.KEY_LINKED, "Link established", "Связь установлена");
+        add(LinkTerminalItem.KEY_NONE, "No free machine within 112 blocks", "Нет свободной машины в 112 блоках");
         add(TripodEntity.KEY_SALVAGE, "Salvaging the wreck: %s/%s", "Разборка обломков: %s/%s");
         add(WotwItems.ARMOR_PLATE.get().getDescriptionId(), "Armour Plate", "Бронеплита");
         add(WotwItems.RAY_GENERATOR.get().getDescriptionId(), "Heat-Ray Generator", "Генератор теплового луча");
@@ -101,6 +108,19 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(PilotHud.KEY_BROKEN, "BROKEN", "СЛОМАН");
         add(PilotHud.KEY_COOLING, "COOLING", "ПЕРЕЗАРЯДКА");
         add(PilotHud.KEY_REACHING, "REACHING", "ТЯНЕТСЯ");
+        add(PilotHud.KEY_CAMERA, "CAMERA", "КАМЕРА");
+        add(PilotHud.KEY_DEPLOYING, "LOWERING", "ОПУСКАЕТСЯ");
+        add(PilotHud.KEY_LINKED, "ON LINK", "НА СВЯЗИ");
+        add(PilotHud.KEY_STOWING, "STOWING", "СВОРАЧИВАЕТСЯ");
+        add(PilotHud.KEY_PROBE_TITLE, "PROBE CAMERA", "КАМЕРА-ЩУПАЛЬЦЕ");
+        add(PilotHud.KEY_PROBE_RANGE, "RANGE %s / %s", "ДО МАШИНЫ %s / %s");
+        add(PilotHud.KEY_PROBE_HEIGHT, "HEIGHT %s", "ВЫСОТА %s");
+        add(PilotHud.KEY_PROBE_LAMP_ON, "LAMP ON", "ФОНАРЬ ВКЛ");
+        add(PilotHud.KEY_PROBE_LAMP_OFF, "LAMP OFF", "ФОНАРЬ ВЫКЛ");
+        add(PilotHud.KEY_PROBE_SWITCH, "SWITCHING TO CAMERA", "ПЕРЕДАЧА С КАМЕРЫ");
+        add(PilotHud.KEY_PROBE_CONTROLS,
+                "WASD CRAWL   MOUSE LOOK   SPACE/SHIFT UP/DOWN   LMB LAMP   RMB/WHEEL STOW",
+                "WASD ПОЛЗТИ   МЫШЬ СМОТРЕТЬ   ПРОБЕЛ/SHIFT ВЫШЕ/НИЖЕ   ЛКМ ФОНАРЬ   ПКМ/КОЛЕСО СВЕРНУТЬ");
         add(PilotHud.KEY_CAGE, "CAGE %s/%s", "КЛЕТКА %s/%s");
         add(PilotHud.KEY_LIFE, "LIFE SENSED: %s", "ПРИЗНАКИ ЖИЗНИ: %s");
         add(PilotHud.KEY_CONTROLS, "W WALK   LMB FIRE   RMB/WHEEL WEAPON   G CAGE   V VIEW   SHIFT LEAVE",
@@ -150,6 +170,8 @@ final class WotwLanguageProvider extends LanguageProvider {
         addConfig("tentacleRange", "Grab range", "Дальность захвата");
         addConfig("cageCapacity", "Cage capacity", "Вместимость клетки");
         addConfig("tentacleLiftTicks", "Lift time, ticks", "Подъём в клетку, тиков");
+        addConfig("cameraRange", "Camera reach from the machine", "Дальность камеры от машины");
+        addConfig("cameraLampLight", "Camera lamp lights the world", "Фонарь камеры освещает мир");
         addConfig("invasion", "Invasion", "Вторжение");
         addConfig("invasionEnabled", "Natural invasions", "Вторжения без команды");
         addConfig("firstInvasionDay", "First invasion day", "День первого вторжения");
