@@ -1,5 +1,8 @@
 package ru.ban.wotw.client.renderer;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -29,6 +32,10 @@ public class MartianRenderer extends EntityRenderer<MartianEntity> {
     private static final float BLINK_ANGLE = 72.0f;
     private static final int BLINK_TICKS = 7;
     private static final float GROUND = 0.03f;
+    /** Ближе этого — полная модель, дальше — облегчённая. */
+    private static final double FULL_DETAIL_DISTANCE = 10.0;
+    /** Степени доли длины щупальца для волны и шага: считаются один раз на часть, а не каждый кадр. */
+    private static final Map<float[], float[]> WEIGHTS = new WeakHashMap<>();
 
     public MartianRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -38,7 +45,9 @@ public class MartianRenderer extends EntityRenderer<MartianEntity> {
     @Override
     public void render(MartianEntity martian, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffers, int packedLight) {
-        MeshAsset mesh = MeshAsset.MARTIAN;
+        boolean near = entityRenderDispatcher.distanceToSqr(martian)
+                < FULL_DETAIL_DISTANCE * FULL_DETAIL_DISTANCE;
+        MeshAsset mesh = near ? MeshAsset.MARTIAN : MeshAsset.MARTIAN_LOD;
         MeshAsset.Part body = mesh.part("body");
         if (body == null) {
             return;
@@ -74,12 +83,26 @@ public class MartianRenderer extends EntityRenderer<MartianEntity> {
         for (String name : new String[] {"tentacles_l", "tentacles_r"}) {
             MeshAsset.Part part = mesh.part(name);
             if (part != null && part.attrsPerVertex() >= 3) {
+                float[] weights = WEIGHTS.computeIfAbsent(part.attrs(), MartianRenderer::weights);
                 MeshAsset.drawDeformed(poseStack, part, buffer, packedLight, overlay, -1,
-                        (i, p) -> motion.apply(part.attrs(), i, p));
+                        (i, p) -> motion.apply(part.attrs(), weights, i, p));
             }
         }
         poseStack.popPose();
         super.render(martian, entityYaw, partialTick, poseStack, buffers, packedLight);
+    }
+
+    /** На вершину: доля длины в степенях 1,2 (шаг), 1,3 (волна вбок), 1,5 (волна вверх). */
+    private static float[] weights(float[] attrs) {
+        int count = attrs.length / 3;
+        float[] out = new float[count * 3];
+        for (int i = 0; i < count; i++) {
+            double along = attrs[i * 3 + 1];
+            out[i * 3] = (float) Math.pow(along, 1.2);
+            out[i * 3 + 1] = (float) Math.pow(along, 1.3);
+            out[i * 3 + 2] = (float) Math.pow(along, 1.5);
+        }
+        return out;
     }
 
     /** 0…1: насколько закрыты веки. Моргает раз в 3–6 с, у каждого марсианина свой ритм. */
@@ -131,7 +154,7 @@ public class MartianRenderer extends EntityRenderer<MartianEntity> {
      */
     private record TentacleMotion(float[][] lateral, float time, float walkSpeed, float crawl, float surge,
                                   float lift, float alive, float dying) {
-        void apply(float[] attrs, int vertex, Vector3f p) {
+        void apply(float[] attrs, float[] weights, int vertex, Vector3f p) {
             int id = Mth.clamp((int) attrs[vertex * 3], 0, TENTACLES - 1);
             float along = attrs[vertex * 3 + 1];
             float dist = attrs[vertex * 3 + 2];
@@ -139,14 +162,14 @@ public class MartianRenderer extends EntityRenderer<MartianEntity> {
             float[] side = lateral[id];
             float groundY = Math.min(p.y, GROUND);
 
-            float sway = (0.10f + 0.06f * walkSpeed) * alive * (float) Math.pow(along, 1.3)
+            float sway = (0.10f + 0.06f * walkSpeed) * alive * weights[vertex * 3 + 1]
                     * Mth.sin(time * 0.11f - dist * 2.4f + phase);
             p.x += side[0] * sway;
             p.z += side[1] * sway;
-            p.y += 0.07f * alive * (float) Math.pow(along, 1.5) * Mth.sin(time * 0.08f - dist * 1.8f + phase * 1.3f);
+            p.y += 0.07f * alive * weights[vertex * 3 + 2] * Mth.sin(time * 0.08f - dist * 1.8f + phase * 1.3f);
 
             float stroke = crawl + (id < TENTACLES / 2 ? 0.0f : Mth.PI);
-            float reach = (float) Math.pow(along, 1.2) * walkSpeed;
+            float reach = weights[vertex * 3] * walkSpeed;
             p.z -= 0.22f * reach * Mth.sin(stroke);
             p.y += 0.12f * reach * Math.max(0.0f, Mth.cos(stroke));
             p.z += surge * along;

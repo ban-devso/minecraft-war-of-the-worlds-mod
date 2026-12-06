@@ -30,12 +30,15 @@ public final class MeshAsset {
     public static final MeshAsset FIELD_GUN = new MeshAsset("mesh/field_gun.json");
     public static final MeshAsset CYLINDER = new MeshAsset("mesh/cylinder.json");
     public static final MeshAsset MARTIAN = new MeshAsset("mesh/martian.json");
+    /** Облегчённый марсианин для дальних: в ~5 раз меньше квадов, та же текстура и части. */
+    public static final MeshAsset MARTIAN_LOD = new MeshAsset("mesh/martian_lod.json");
     public static final MeshAsset PROBE = new MeshAsset("mesh/probe.json");
     public static final ResourceManagerReloadListener RELOAD = manager -> {
         TRIPOD.parts = null;
         FIELD_GUN.parts = null;
         CYLINDER.parts = null;
         MARTIAN.parts = null;
+        MARTIAN_LOD.parts = null;
         PROBE.parts = null;
     };
 

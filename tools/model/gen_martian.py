@@ -42,6 +42,8 @@ RY = 19.5
 YC = 19.8
 ROWS = 112
 COLS = 176
+# Доля плотности сетки: 1 — полная модель, меньше — облегчённая для дальних марсиан
+LOD = 1.0
 WARP = 0.55
 MERIDIAN = math.pi * 19.2
 # Морда ниже экватора: над ней высокий купол черепа
@@ -49,6 +51,11 @@ FACE_DROP = 4.5
 
 EYE_X, EYE_Y = 8.4, 0.8
 EYE_R = 4.0
+
+
+def dense(count, least=3):
+    """Число делений с учётом уровня детализации."""
+    return max(least, round(count * LOD))
 
 
 class AtlasMesh(tm.Mesh):
@@ -233,31 +240,29 @@ def locate(x, y, extra=0.0):
 
 
 def body(mesh):
-    grid = {}
+    rows, cols = dense(ROWS, 24), dense(COLS, 36)
 
     def position(i, j):
-        s = j / COLS
-        p = point(theta_of(s), i / (ROWS - 1), s)
-        grid[(i, j)] = p
-        return p
+        s = j / cols
+        return point(theta_of(s), i / (rows - 1), s)
 
     def shade(i, j, p):
-        s = j / COLS
-        t = i / (ROWS - 1)
+        s = j / cols
+        t = i / (rows - 1)
         theta = theta_of(s)
         d, m = fields(theta, t, s)
         around = 0.0
         for di, dj in ((-2, 0), (2, 0), (0, -2), (0, 2)):
-            ii = max(0, min(ROWS - 1, i + di))
-            ss = ((j + dj) % COLS) / COLS
-            around += fields(theta_of(ss), ii / (ROWS - 1), ss)[0]
+            ii = max(0, min(rows - 1, i + di))
+            ss = ((j + dj) % cols) / cols
+            around += fields(theta_of(ss), ii / (rows - 1), ss)[0]
         cavity = around / 4 - d
         ao = 1.0 - 0.16 * max(0.0, cavity) + 0.05 * max(0.0, -cavity)
         ao *= 1.0 - 0.35 * m["socket"] - 0.3 * m["slit"]
         ground = 0.5 + 0.5 * mt.smooth(0.02, 0.3, t)
         return max(0.2, min(1.0, ao * ground))
 
-    tm.surface(mesh, "body", "skin", ROWS, COLS, position, shade=shade)
+    tm.surface(mesh, "body", "skin", rows, cols, position, shade=shade)
 
 
 # ---------- детали морды ----------
@@ -282,9 +287,9 @@ def eyes(mesh):
     for side in (1, -1):
         p, n = locate(side * EYE_X, EYE_Y)
         centre = tm.add(p, tm.mul(n, EYE_R - 3.0))
-        oriented_sphere(mesh, "body", "eye", centre, EYE_R, n)
+        oriented_sphere(mesh, "body", "eye", centre, EYE_R, n, sides=dense(28, 10), rings=dense(16, 6))
         tm.torus(mesh, "body", "flesh", tm.add(centre, tm.mul(n, 1.4)), n, EYE_R - 0.4, 0.9,
-                 sides=32, ring_sides=10)
+                 sides=dense(32, 12), ring_sides=dense(10, 5))
         eyelid(mesh, centre, n, side)
 
 
@@ -294,7 +299,7 @@ def eyelid(mesh, centre, fwd, side):
     out = tm.norm(tm.cross(up, fwd))
     if out[0] * side < 0:
         out = tm.mul(out, -1)
-    rows, cols = 12, 26
+    rows, cols = dense(12, 5), dense(26, 9)
     radius = EYE_R + 0.35
 
     def edge(hz):
@@ -317,7 +322,7 @@ def eyelid(mesh, centre, fwd, side):
     part = "lid_l" if side > 0 else "lid_r"
     tm.surface(mesh, part, "flesh", rows, cols, position, shade=shade, closed_u=False)
     rim = [tm.add(centre, tm.mul(direction_at(rows - 1, j), radius + 0.15)) for j in range(cols)]
-    sweep(mesh, part, "flesh", rim, lambda f, d: 0.6 * (0.55 + 0.45 * math.sin(math.pi * f)), sides=8, v_len=40.0)
+    sweep(mesh, part, "flesh", rim, lambda f, d: 0.6 * (0.55 + 0.45 * math.sin(math.pi * f)), sides=dense(8, 5), v_len=40.0)
     # Положительный поворот вокруг up × fwd ведёт верх века вперёд и вниз — веко закрывается
     axis = tm.norm(tm.cross(up, fwd))
     mesh.extras[part] = mirrored(centre) + [round(-axis[0], 4), round(axis[1], 4), round(axis[2], 4)]
@@ -327,7 +332,7 @@ def beak(mesh):
     root, _ = locate(0.0, -2.2, -2.2)
     mid, _ = locate(0.0, -7.0, 2.4)
     tip, _ = locate(0.0, -14.2, 4.0)
-    rows, cols = 30, 28
+    rows, cols = dense(30, 10), dense(28, 10)
     centers = []
     for i in range(rows):
         w = i / (rows - 1)
@@ -380,7 +385,8 @@ WARTS = [
 def warts(mesh):
     for x, y, r in WARTS:
         p, n = locate(x, y)
-        oriented_sphere(mesh, "body", "flesh", tm.add(p, tm.mul(n, r * 0.35)), r, n, sides=12, rings=7)
+        oriented_sphere(mesh, "body", "flesh", tm.add(p, tm.mul(n, r * 0.35)), r, n, sides=dense(12, 6),
+                        rings=dense(7, 4))
 
 
 # ---------- щупальца ----------
@@ -478,7 +484,7 @@ def tentacles(mesh):
                        at(reach * 1.45, top * 0.6, 0.8 * wob), at(reach * 1.6, top * 0.25, -0.8 * wob),
                        at(reach * 1.75, 1.6, 0.4 * wob), at(reach * 1.95, 0.9, 1.8 * wob),
                        at(reach * 2.1, 2.4, 1.0 * wob), at(reach * 2.03, 3.6, -0.3 * wob)]
-            path = catmull(pts, 7)
+            path = catmull(pts, dense(7, 3))
             r0 = 1.35 if kind == "arch" else 1.2
             seed = 900 + k + (0 if side > 0 else 50)
 
@@ -489,7 +495,7 @@ def tentacles(mesh):
                 return core * knot
 
             index = k + (0 if side > 0 else 8)
-            sweep(mesh, name, "whip", path, radius, sides=9, v_len=90.0, index=index)
+            sweep(mesh, name, "whip", path, radius, sides=dense(9, 5), v_len=90.0, index=index)
             mesh.extras[f"tentacle_{index}"] = mirrored(root) + [round(-out[0], 4), round(out[2], 4)]
 
 
@@ -612,7 +618,9 @@ def paint_atlas():
     return pixels
 
 
-def main(assets):
+def build(lod):
+    global LOD
+    LOD = lod
     mesh = AtlasMesh(atlas=ATLAS, tiles=TILES, tile=512)
     body(mesh)
     eyes(mesh)
@@ -620,13 +628,20 @@ def main(assets):
     lips(mesh)
     warts(mesh)
     tentacles(mesh)
+    return mesh
+
+
+def main(assets):
+    """Полная модель и облегчённая (дальние марсиане) — на одной текстуре."""
     os.makedirs(f"{assets}/mesh", exist_ok=True)
-    with open(f"{assets}/mesh/martian.json", "w") as f:
-        json.dump(mesh.to_json(), f, separators=(",", ":"))
+    for name, lod in (("martian", 1.0), ("martian_lod", 0.42)):
+        mesh = build(lod)
+        with open(f"{assets}/mesh/{name}.json", "w") as f:
+            json.dump(mesh.to_json(), f, separators=(",", ":"))
+        print(f"{name}: {mesh.count()} quads", {k: len(v) for k, v in mesh.parts.items()})
     if "--no-texture" not in sys.argv:
         with open(f"{assets}/textures/entity/martian.png", "wb") as f:
             f.write(gun.png(paint_atlas()))
-    print(f"martian: {mesh.count()} quads", {k: len(v) for k, v in mesh.parts.items()})
 
 
 if __name__ == "__main__":
