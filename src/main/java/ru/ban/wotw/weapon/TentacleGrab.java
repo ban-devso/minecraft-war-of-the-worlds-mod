@@ -258,7 +258,8 @@ public final class TentacleGrab {
         struggles.keySet().removeIf(id -> owner.getPassengers().stream().noneMatch(p -> p.getUUID().equals(id)));
     }
 
-    private void drop(Entity passenger) {
+    /** Отпустить пассажира: выход разрешён, падение с нуля. */
+    public void drop(Entity passenger) {
         releasing = passenger;
         passenger.stopRiding();
         releasing = null;

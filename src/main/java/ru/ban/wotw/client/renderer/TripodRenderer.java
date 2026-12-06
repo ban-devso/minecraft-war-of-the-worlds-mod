@@ -39,6 +39,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     private float droopWeight;
     /** Отрисовка для пилота в виде из кабины: только ноги и хватающее щупальце. */
     private boolean cockpit;
+    /** Время кадра и доля хода машины: по ним качаются нити на рее. */
+    private float time;
+    private float motion;
     private String grabbingTentacle;
 
     public TripodRenderer(EntityRendererProvider.Context context) {
@@ -51,7 +54,8 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     @Override
     public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight,
                                   int packedOverlay, int colour) {
-        if (bone.isHidden() || cockpit && !visibleFromCockpit(bone.getName())) {
+        if (bone.isHidden() || cockpit && !visibleFromCockpit(bone.getName())
+                || ArmRenderer.replacesBone(animatable, bone.getName())) {
             return;
         }
         MeshAsset.Part part = MeshAsset.TRIPOD.part(bone.getName());
@@ -60,6 +64,10 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
             return;
         }
         drawPart(poseStack, part, buffer, packedLight, packedOverlay, colour);
+        MeshAsset.Part threads = MeshAsset.TRIPOD.part(bone.getName() + "#threads");
+        if (threads != null && threads.attrsPerVertex() >= 2) {
+            drawThreads(poseStack, threads, buffer, packedLight, packedOverlay, colour);
+        }
         MeshAsset.Part wires = MeshAsset.TRIPOD.part(bone.getName() + "#wires");
         if (wires != null) {
             drawWires(poseStack, wires, buffer, packedLight, packedOverlay, colour);
@@ -101,6 +109,29 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     }
 
     /**
+     * Нити на рее: качаются на ветру волной, на ходу отстают назад, у сбитой машины
+     * свисают по гравитации. Чем ниже вершина под реей, тем сильнее она смещается.
+     */
+    private void drawThreads(PoseStack poseStack, MeshAsset.Part part, VertexConsumer buffer, int light, int overlay,
+                             int colour) {
+        float[] attrs = part.attrs();
+        float gust = 0.10f + 0.10f * motion;
+        float trail = 0.22f * motion;
+        MeshAsset.drawDeformed(poseStack, part, buffer, light, overlay, colour, (i, p) -> {
+            float hang = attrs[i * 2];
+            float phase = attrs[i * 2 + 1];
+            float weight = hang * (0.6f + 0.4f * hang);
+            p.x += weight * gust * Mth.sin(time * 0.07f + phase + hang * 1.5f);
+            p.z += weight * (0.7f * gust * Mth.cos(time * 0.05f + phase * 1.3f + hang) + trail);
+            if (droopWeight > 0.0f) {
+                p.x += droop.x * droopWeight * hang;
+                p.y += (droop.y + 1.0f) * droopWeight * hang;
+                p.z += droop.z * droopWeight * hang;
+            }
+        });
+    }
+
+    /**
      * Из кабины (экран) видны только ноги и щупальце, которое сейчас хватает;
      * колпак, корпус, клетка, руки и провода не заслоняют обзор.
      */
@@ -120,6 +151,9 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     public void render(TripodEntity tripod, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
         night = LampRenderer.nightFactor(tripod, partialTick);
+        time = tripod.tickCount + partialTick;
+        double moved = Math.sqrt(Mth.square(tripod.getX() - tripod.xo) + Mth.square(tripod.getZ() - tripod.zo));
+        motion = Mth.clamp((float) moved / 0.25f, 0.0f, 1.0f);
         // Пилот в виде из колпака смотрит на «экран»: своя машина не рисуется, ничто не заслоняет обзор
         Minecraft mc = Minecraft.getInstance();
         cockpit = PilotClient.piloted() == tripod && mc.options.getCameraType().isFirstPerson()
@@ -156,6 +190,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
                 night);
         ProbeRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 night);
+        ArmRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick));
         Vec3 muzzle = ((TripodModel) getGeoModel()).renderedMuzzle();
         HeatRayRenderer.render(tripod, partialTick, poseStack, bufferSource, tripod.getPosition(partialTick), camera,
                 muzzle);

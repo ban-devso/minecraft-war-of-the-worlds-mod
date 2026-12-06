@@ -33,7 +33,8 @@ import java.util.Set;
  * Пилот на клиенте: как в референсе — W идти туда, куда смотришь, ЛКМ огонь
  * выбранным оружием, ПКМ/колесо — смена оружия, пробел — «улла», Shift — выход;
  * плюс G — открыть клетку и V — вид из колпака / третье лицо. Штатный HUD прячется.
- * С камерой WASD и мышь водят её, пробел/Shift — выше/ниже, ЛКМ — фонарь.
+ * С камерой WASD и мышь водят её, пробел/Shift — выше/ниже, ЛКМ — фонарь; ручное
+ * щупальце водится так же, ЛКМ — схватить/бросить или выламывать, R — в клетку.
  */
 @EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
 public final class PilotClient {
@@ -42,6 +43,8 @@ public final class PilotClient {
             GLFW.GLFW_KEY_G, CATEGORY);
     public static final KeyMapping VIEW = new KeyMapping("key.wotw.view", InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_V, CATEGORY);
+    public static final KeyMapping ARM_TO_CAGE = new KeyMapping("key.wotw.arm_to_cage", InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R, CATEGORY);
 
     private static final Set<ResourceLocation> HIDDEN_LAYERS = Set.of(
             VanillaGuiLayers.HOTBAR, VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.FOOD_LEVEL,
@@ -52,6 +55,7 @@ public final class PilotClient {
     private static int weapon;
     private static int linkedTicks;
     private static boolean cageQueued;
+    private static boolean stowQueued;
 
     private PilotClient() {
     }
@@ -59,6 +63,7 @@ public final class PilotClient {
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(CAGE);
         event.register(VIEW);
+        event.register(ARM_TO_CAGE);
     }
 
     /** Машина, которой сейчас управляет этот игрок, иначе null. */
@@ -91,6 +96,9 @@ public final class PilotClient {
         while (CAGE.consumeClick()) {
             cageQueued = true;
         }
+        while (ARM_TO_CAGE.consumeClick()) {
+            stowQueued = true;
+        }
         while (VIEW.consumeClick()) {
             if (ProbeView.active()) {
                 continue;
@@ -106,7 +114,11 @@ public final class PilotClient {
             buttons |= TripodPilot.BUTTON_CAGE;
             cageQueued = false;
         }
-        if (weapon() == TripodPilot.Weapon.CAMERA && mc.screen == null) {
+        if (stowQueued) {
+            buttons |= TripodPilot.BUTTON_STOW;
+            stowQueued = false;
+        }
+        if (weapon().steersTip() && mc.screen == null) {
             if (mc.options.keyJump.isDown()) {
                 buttons |= TripodPilot.BUTTON_RISE;
             }
@@ -118,7 +130,7 @@ public final class PilotClient {
             buttons |= mc.options.keyLeft.isDown() ? TripodPilot.BUTTON_LEFT : 0;
             buttons |= mc.options.keyRight.isDown() ? TripodPilot.BUTTON_RIGHT : 0;
         }
-        PacketDistributor.sendToServer(new PilotInputPayload((byte) buttons, (byte) weapon));
+        PacketDistributor.sendToServer(new PilotInputPayload((short) buttons, (byte) weapon));
     }
 
     private static void cycleWeapon(int step) {

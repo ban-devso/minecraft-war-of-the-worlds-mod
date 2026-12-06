@@ -9,7 +9,7 @@ import ru.ban.wotw.entity.TripodEntity;
 /**
  * Из клетки не выйти по Shift: только вырваться прыжками или если машина отпустит.
  * Игрок в творческом режиме или наблюдатель выходит свободно. Пилот с выпущенной
- * камерой по Shift не выходит: Shift опускает камеру.
+ * камерой или ручным щупальцем по Shift не выходит: Shift опускает кончик.
  */
 @EventBusSubscriber(modid = WotwMod.MODID)
 public final class CageEvents {
@@ -23,8 +23,9 @@ public final class CageEvents {
         }
         var passenger = event.getEntityMounting();
         boolean alive = !tripod.isRemoved() && tripod.isAlive() && !passenger.isRemoved() && passenger.isAlive();
-        if (alive && tripod.isPilot(passenger) && tripod.probeState() != ProbeCamera.State.STOWED
-                && !tripod.isDowned()) {
+        boolean tipOut = tripod.probeState() != TentacleTip.State.STOWED
+                || tripod.armState() != TentacleTip.State.STOWED;
+        if (alive && tripod.isPilot(passenger) && tipOut && !tripod.isDowned()) {
             event.setCanceled(true);
             return;
         }

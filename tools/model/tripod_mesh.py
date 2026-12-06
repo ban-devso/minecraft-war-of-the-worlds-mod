@@ -43,7 +43,7 @@ class Mesh:
     def to_json(self):
         out = {}
         for bone, quads in self.parts.items():
-            v, n, uv, sh = [], [], [], []
+            v, n, uv, sh, attrs = [], [], [], [], []
             shaded = False
             for quad in quads:
                 for vertex in quad:
@@ -55,9 +55,14 @@ class Mesh:
                     shade = vertex[3] if len(vertex) > 3 else 1.0
                     shaded = shaded or shade < 0.999
                     sh.append(round(shade, 3))
+                    # Пятый элемент — свои атрибуты вершины для анимации в рендерере
+                    if len(vertex) > 4:
+                        attrs += [round(a, 4) for a in vertex[4]]
             part = {"v": v, "n": n, "uv": uv}
             if shaded:
                 part["s"] = sh
+            if attrs:
+                part["a"] = attrs
             out[bone] = part
         return {"atlas": self.atlas, "parts": out}
 
@@ -275,6 +280,69 @@ def hood(mesh):
             sphere(mesh, b, "iron", p, 0.35, sides=6, rings=3)
 
 
+# Рея по рисункам Корреа: тонкая труба с колпака вперёд и чуть вверх, трос от шпиля
+# держит её конец, как мачта; с реи свисают нити-водоросли.
+BOOM_ROOT = (0.0, 150.6, -6.5)
+BOOM_TIP = (0.0, 165.0, -57.5)
+SPIRE_TOP = (0.0, 170.4, 0.0)
+THREADS = 26
+
+
+def boom(mesh):
+    b = "hood"
+    tube(mesh, b, "iron", BOOM_ROOT, BOOM_TIP, 0.8, 0.45, sides=10)
+    axis = norm(sub(BOOM_TIP, BOOM_ROOT))
+    # Хомут у корня, муфты по длине и шарик на конце
+    collar(mesh, b, "band", add(BOOM_ROOT, mul(axis, 1.2)), axis, 1.5, 1.6, sides=12)
+    tube(mesh, b, "iron", sub(BOOM_ROOT, (0.0, 1.4, -0.6)), add(BOOM_ROOT, mul(axis, 1.2)), 0.9, 0.9, sides=8)
+    for t in (0.33, 0.66):
+        collar(mesh, b, "band", lerp3(BOOM_ROOT, BOOM_TIP, t), axis, 0.95 - 0.25 * t, 0.7, sides=10)
+    sphere(mesh, b, "iron", BOOM_TIP, 0.75, sides=10, rings=5)
+    # Тросы от шпиля: к концу реи и к её середине
+    tube(mesh, b, "wire", SPIRE_TOP, BOOM_TIP, 0.2, 0.2, sides=5)
+    tube(mesh, b, "wire", SPIRE_TOP, lerp3(BOOM_ROOT, BOOM_TIP, 0.55), 0.18, 0.18, sides=5)
+    sphere(mesh, b, "iron", SPIRE_TOP, 0.6, sides=8, rings=4)
+
+    rng = random.Random(1898)
+    for k in range(THREADS):
+        t = 0.22 + 0.78 * (k + rng.uniform(-0.3, 0.3)) / (THREADS - 1)
+        t = min(max(t, 0.18), 1.0)
+        top = lerp3(BOOM_ROOT, BOOM_TIP, t)
+        top = (top[0] + rng.uniform(-0.3, 0.3), top[1] - 0.4, top[2])
+        # Ближе к концу нити длиннее: висят до бёдер машины
+        length = rng.uniform(10, 26) + 26 * t * rng.uniform(0.4, 1.0)
+        phase = rng.uniform(0, 2 * math.pi)
+        thread(mesh, top, length, phase, rng)
+        if rng.random() < 0.4:
+            fork = (top[0], top[1] - length * rng.uniform(0.25, 0.5), top[2])
+            thread(mesh, fork, length * rng.uniform(0.3, 0.6), phase + 0.7, rng, start_hang=top[1] - fork[1])
+
+
+def thread(mesh, top, length, phase, rng, start_hang=0.0):
+    """Нить: ломаная вниз с лёгким завитком; у вершин атрибуты (висит ниже реи на, фаза)."""
+    segs = 6
+    curl = (rng.uniform(-2.5, 2.5), rng.uniform(-2.5, 2.5))
+    points = []
+    for i in range(segs + 1):
+        f = i / segs
+        wave = math.sin(f * math.pi * 1.5 + phase)
+        points.append((top[0] + curl[0] * f * f + 0.6 * wave * f, top[1] - length * f,
+                       top[2] + curl[1] * f * f + 0.6 * math.cos(f * 2.0 + phase) * f))
+    quads = mesh.quads("hood#threads")
+    for i in range(segs):
+        f = i / segs
+        r0 = 0.32 - 0.18 * f
+        r1 = 0.32 - 0.18 * (i + 1) / segs
+        start = len(quads)
+        tube(mesh, "hood#threads", "wire", points[i], points[i + 1], r0, r1, sides=4, caps=False)
+        for q in range(start, len(quads)):
+            quads[q] = [(p, n_, uv, 1.0, ((start_hang + top[1] - p[1]) / 16.0, phase)) for p, n_, uv, *_ in quads[q]]
+
+
+def lerp3(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+
 def body(mesh):
     b = "body"
     collar_profile = [(13.0, 117.4), (15.8, 117.6), (16.3, 118.2), (16.3, 121.6), (15.8, 122.0),
@@ -440,6 +508,7 @@ def cage(mesh):
 def build():
     mesh = Mesh()
     hood(mesh)
+    boom(mesh)
     body(mesh)
     legs(mesh)
     tentacles(mesh)

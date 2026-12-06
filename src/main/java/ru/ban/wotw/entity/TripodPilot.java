@@ -18,10 +18,16 @@ import ru.ban.wotw.entity.tripod.TripodGeometry;
  * W — идти туда, куда смотрит пилот; ЛКМ — огонь выбранным оружием;
  * пробел — «улла»; G — открыть клетку. С камерой машина стоит, а ввод управляет
  * камерой: WASD ползти, пробел/Shift выше/ниже, ЛКМ фонарь; смена оружия её сворачивает.
+ * Ручное щупальце водится так же; ЛКМ — схватить/бросить или выламывать блок, R — в клетку.
  */
 public final class TripodPilot {
     public enum Weapon {
-        RAY, SMOKE, TENTACLE, CAMERA
+        RAY, SMOKE, TENTACLE, CAMERA, ARM;
+
+        /** Оружие, при котором машина стоит, а WASD и мышь водят кончик щупальца. */
+        public boolean steersTip() {
+            return this == CAMERA || this == ARM;
+        }
     }
 
     public static final int BUTTON_FIRE = 1;
@@ -34,6 +40,8 @@ public final class TripodPilot {
     public static final int BUTTON_BACK = 32;
     public static final int BUTTON_LEFT = 64;
     public static final int BUTTON_RIGHT = 128;
+    /** R: отнести пойманного ручным щупальцем в клетку. */
+    public static final int BUTTON_STOW = 256;
 
     private static final double AIM_RANGE = 128.0;
     private static final int SMOKE_COOLDOWN = 60;
@@ -70,7 +78,7 @@ public final class TripodPilot {
 
     /** W — шаг к направлению взгляда (корпус доворачивает), S — медленно назад. */
     Vec3 steer(Vec3 base, Player pilot) {
-        if (weapon == Weapon.CAMERA) {
+        if (weapon.steersTip()) {
             return Vec3.ZERO;
         }
         float throttle = pilot.zza;
@@ -86,6 +94,7 @@ public final class TripodPilot {
         boolean fire = (buttons & BUTTON_FIRE) != 0;
         boolean firePressed = fire && (previous & BUTTON_FIRE) == 0;
         boolean cagePressed = (buttons & BUTTON_CAGE) != 0 && (previous & BUTTON_CAGE) == 0;
+        boolean stowPressed = (buttons & BUTTON_STOW) != 0 && (previous & BUTTON_STOW) == 0;
         previous = buttons;
 
         if (weapon == Weapon.CAMERA) {
@@ -98,6 +107,16 @@ public final class TripodPilot {
         } else {
             tripod.probe().retract();
             tripod.probe().tick(level, 0.0f, 0.0f, false, false, 0.0f, 0.0f, false);
+        }
+        if (weapon == Weapon.ARM) {
+            tripod.arm().deploy(level);
+            tripod.arm().tick(level, pilot, axis(BUTTON_FORWARD, BUTTON_BACK), axis(BUTTON_LEFT, BUTTON_RIGHT),
+                    (buttons & BUTTON_RISE) != 0, (buttons & BUTTON_SINK) != 0, pilot.getYRot(), pilot.getXRot(),
+                    fire, firePressed, stowPressed);
+            aim = tripod.arm().position();
+        } else {
+            tripod.arm().retract();
+            tripod.arm().tick(level, pilot, 0.0f, 0.0f, false, false, 0.0f, 0.0f, false, false, false);
         }
         switch (weapon) {
             case RAY -> {
@@ -116,13 +135,13 @@ public final class TripodPilot {
                     grabNear(level, pilot);
                 }
             }
-            case CAMERA -> {
+            case CAMERA, ARM -> {
             }
         }
         if (cagePressed) {
             tripod.grab().releasePrisoners();
         }
-        boolean jumping = pilot.jumping && weapon != Weapon.CAMERA;
+        boolean jumping = pilot.jumping && !weapon.steersTip();
         if (jumping && !wasJumping && tripod.tickCount >= hornReadyTick) {
             hornReadyTick = tripod.tickCount + HORN_COOLDOWN;
             tripod.hoot();

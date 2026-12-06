@@ -8,6 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -58,6 +59,13 @@ public final class PilotHud {
     public static final String KEY_PROBE_LAMP_OFF = P + "probe.lamp_off";
     public static final String KEY_PROBE_SWITCH = P + "probe.switch";
     public static final String KEY_PROBE_CONTROLS = P + "probe.controls";
+    public static final String KEY_ARM = P + "arm";
+    public static final String KEY_CARRYING = P + "carrying";
+    public static final String KEY_ARM_TITLE = P + "arm.title";
+    public static final String KEY_ARM_HOLDING = P + "arm.holding";
+    public static final String KEY_ARM_EMPTY = P + "arm.empty";
+    public static final String KEY_ARM_BREAKING = P + "arm.breaking";
+    public static final String KEY_ARM_CONTROLS = P + "arm.controls";
 
     private static final int LID_TICKS = 24;
     private static final int LINK_SHOW_FROM = 20;
@@ -82,6 +90,9 @@ public final class PilotHud {
     private static final int PROBE_TEXT = 0xFFFF9A88;
     private static final int PROBE_DIM = 0xFFC07468;
     private static final float PROBE_SWITCH_TICKS = 18.0f;
+    private static final int ARM_TINT = 0x2860A040;
+    private static final int ARM_TEXT = 0xFFC8F0A0;
+    private static final int ARM_DIM = 0xFF88B070;
 
     private PilotHud() {
     }
@@ -100,6 +111,10 @@ public final class PilotHud {
         int w = g.guiWidth();
         int h = g.guiHeight();
         float time = PilotClient.linkedTicks() + delta.getGameTimeDeltaPartialTick(true);
+        if (ProbeView.arm()) {
+            arm(g, font, tripod, w, h, ProbeView.ticks() + delta.getGameTimeDeltaPartialTick(true));
+            return;
+        }
         if (ProbeView.active()) {
             probe(g, font, tripod, w, h, ProbeView.ticks() + delta.getGameTimeDeltaPartialTick(true));
             return;
@@ -202,6 +217,51 @@ public final class PilotHud {
         small(g, font, Component.translatable(lamp ? KEY_PROBE_LAMP_ON : KEY_PROBE_LAMP_OFF).getString(), w - 10, y,
                 lamp ? AMBER : PROBE_DIM, 1);
         small(g, font, Component.translatable(KEY_PROBE_CONTROLS).getString(), cx, h - 10, PROBE_DIM, 0);
+        if (time < PROBE_SWITCH_TICKS) {
+            noise(g, w, h, time);
+        }
+    }
+
+    /**
+     * Вид с ручного щупальца: зеленоватое стекло, дистанция и высота, кто висит на
+     * щупальце, полоса выламывания блока, клетка и строка клавиш.
+     */
+    private static void arm(GuiGraphics g, Font font, TripodEntity tripod, int w, int h, float time) {
+        g.fill(0, 0, w, h, ARM_TINT);
+        for (int y = 0; y < h; y += SCANLINE_STEP) {
+            g.fill(0, y, w, y + 1, SCANLINE);
+        }
+        g.fillGradient(0, 0, w, h / 6, 0x90081008, 0x00081008);
+        g.fillGradient(0, h - h / 6, w, h, 0x00081008, 0x90081008);
+        int cx = w / 2;
+        int cy = h / 2;
+        // Прицел клешни: три зубца к центру
+        g.fill(cx - 7, cy - 4, cx - 3, cy - 3, ARM_TEXT);
+        g.fill(cx + 4, cy - 4, cx + 8, cy - 3, ARM_TEXT);
+        g.fill(cx, cy + 4, cx + 1, cy + 8, ARM_TEXT);
+
+        Vec3 at = tripod.armPosition(1.0f);
+        int range = WotwConfig.CAMERA_RANGE.get();
+        double distance = Math.sqrt(at.subtract(tripod.position()).horizontalDistanceSqr());
+        int y = 10;
+        small(g, font, Component.translatable(KEY_ARM_TITLE).getString(), 10, y, ARM_TEXT, -1);
+        small(g, font, Component.translatable(KEY_PROBE_RANGE, String.format("%.1f", distance), range).getString(),
+                10, y + 10, distance > range - 2 ? AMBER : ARM_DIM, -1);
+        bar(g, 10, y + 20, 60, 2, (float) Math.min(1.0, distance / range), distance > range - 2 ? AMBER : ARM_TEXT);
+        small(g, font, Component.translatable(KEY_PROBE_HEIGHT,
+                String.format("%.1f", at.y - groundBelow(tripod, at))).getString(), 10, y + 26, ARM_DIM, -1);
+        Entity held = tripod.level().getEntity(tripod.armHeldId());
+        String holding = held == null ? Component.translatable(KEY_ARM_EMPTY).getString()
+                : Component.translatable(KEY_ARM_HOLDING, held.getDisplayName()).getString();
+        small(g, font, holding, w - 10, y, held == null ? ARM_DIM : AMBER, 1);
+        small(g, font, Component.translatable(KEY_CAGE, tripod.cageCount(), WotwConfig.CAGE_CAPACITY.get())
+                .getString(), w - 10, y + 10, ARM_DIM, 1);
+        float progress = tripod.armBreakProgress();
+        if (progress > 0.0f) {
+            small(g, font, Component.translatable(KEY_ARM_BREAKING).getString(), cx, cy + 14, AMBER, 0);
+            bar(g, cx - 30, cy + 24, 60, 2, progress, AMBER);
+        }
+        small(g, font, Component.translatable(KEY_ARM_CONTROLS).getString(), cx, h - 10, ARM_DIM, 0);
         if (time < PROBE_SWITCH_TICKS) {
             noise(g, w, h, time);
         }
@@ -315,6 +375,7 @@ public final class PilotHud {
                 case SMOKE -> KEY_SMOKE;
                 case TENTACLE -> KEY_TENTACLE;
                 case CAMERA -> KEY_CAMERA;
+                case ARM -> KEY_ARM;
             }).getString();
             String text = on ? "▸ " + name + "  " + status(tripod, weapon) : name;
             small(g, font, text, right, y + line * 9, on ? statusColour(tripod, weapon) : DIM, 1);
@@ -336,6 +397,11 @@ public final class PilotHud {
             case CAMERA -> switch (tripod.probeState()) {
                 case STOWED, LOWERING -> KEY_DEPLOYING;
                 case ACTIVE -> KEY_LINKED;
+                case RETRACTING -> KEY_STOWING;
+            };
+            case ARM -> switch (tripod.armState()) {
+                case STOWED, LOWERING -> KEY_DEPLOYING;
+                case ACTIVE -> tripod.armHeldId() >= 0 ? KEY_CARRYING : KEY_LINKED;
                 case RETRACTING -> KEY_STOWING;
             };
         };

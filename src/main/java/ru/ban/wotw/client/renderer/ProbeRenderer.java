@@ -23,7 +23,7 @@ import ru.ban.wotw.client.ProbeView;
 import ru.ban.wotw.client.model.MeshAsset;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
-import ru.ban.wotw.weapon.ProbeCamera;
+import ru.ban.wotw.weapon.TentacleTip;
 
 /**
  * Камера на щупальце: изогнутая цепочка звеньев от корня под колпаком до головы
@@ -45,7 +45,7 @@ final class ProbeRenderer {
 
     static void render(TripodEntity tripod, float partialTick, PoseStack poseStack, MultiBufferSource buffers,
                        Vec3 origin, Vec3 camera, float night) {
-        if (tripod.probeState() == ProbeCamera.State.STOWED) {
+        if (tripod.probeState() == TentacleTip.State.STOWED) {
             return;
         }
         MeshAsset.Part segment = MeshAsset.PROBE.part("segment");
@@ -73,7 +73,7 @@ final class ProbeRenderer {
             previous = point;
         }
 
-        if (!ProbeView.isViewing(tripod)) {
+        if (!ProbeView.isViewingProbe(tripod)) {
             poseStack.pushPose();
             poseStack.translate(headPos.x - origin.x, headPos.y - origin.y, headPos.z - origin.z);
             poseStack.mulPose(Axis.YP.rotationDegrees(-tripod.probeYaw()));
@@ -82,13 +82,13 @@ final class ProbeRenderer {
             poseStack.popPose();
         }
         // Смотрящему из камеры свечение у объектива забило бы кадр: светят блоки света
-        if (tripod.probeLamp() && !ProbeView.isViewing(tripod)) {
+        if (tripod.probeLamp() && !ProbeView.isViewingProbe(tripod)) {
             lamp(tripod, poseStack, buffers, origin, camera, headPos, look, night);
         }
     }
 
     /** Звено от a до b: сетка звена — 1 блок вдоль +Y, растягивается по длине. */
-    private static void link(PoseStack poseStack, MeshAsset.Part segment, VertexConsumer buffer, TripodEntity tripod,
+    static void link(PoseStack poseStack, MeshAsset.Part segment, VertexConsumer buffer, TripodEntity tripod,
                              Vec3 a, Vec3 b, Vec3 origin, float thickness) {
         Vec3 d = b.subtract(a);
         double length = d.length();
@@ -105,7 +105,7 @@ final class ProbeRenderer {
         poseStack.popPose();
     }
 
-    private static int light(TripodEntity tripod, Vec3 at) {
+    static int light(TripodEntity tripod, Vec3 at) {
         return LevelRenderer.getLightColor(tripod.level(), BlockPos.containing(at));
     }
 
@@ -124,7 +124,7 @@ final class ProbeRenderer {
         LampRenderer.cone(glow, pose, from, look, length, Math.toRadians(6.0), 0.18f * strength);
     }
 
-    private static Vec3 bezier(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, double t) {
+    static Vec3 bezier(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, double t) {
         double u = 1.0 - t;
         return p0.scale(u * u * u).add(p1.scale(3 * u * u * t)).add(p2.scale(3 * u * t * t)).add(p3.scale(t * t * t));
     }

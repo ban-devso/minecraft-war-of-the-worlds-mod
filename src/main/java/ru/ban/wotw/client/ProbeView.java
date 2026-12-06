@@ -13,11 +13,11 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.TripodPilot;
-import ru.ban.wotw.weapon.ProbeCamera;
+import ru.ban.wotw.weapon.TentacleTip;
 
 /**
- * Вид из камеры на щупальце: когда пилот выбрал камеру и она легла на землю, кадр
- * переходит в неё. Точка обзора — невидимый маркер перед линзой; поворачивает его
+ * Вид с кончика щупальца: когда пилот выбрал камеру (или ручное щупальце) и кончик
+ * лёг на землю, кадр переходит в него. Точка обзора — невидимый маркер перед линзой; поворачивает его
  * взгляд пилота (мышь крутит самого игрока, сидящего в колпаке).
  */
 @EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
@@ -29,6 +29,7 @@ public final class ProbeView {
     private static TripodEntity viewing;
     private static CameraType savedCamera;
     private static int ticks;
+    private static boolean arm;
 
     private ProbeView() {
     }
@@ -38,8 +39,23 @@ public final class ProbeView {
         return eye != null && viewing == tripod && Minecraft.getInstance().getCameraEntity() == eye;
     }
 
+    /** Кадр идёт с камеры этой машины (не с ручного щупальца). */
+    public static boolean isViewingProbe(TripodEntity tripod) {
+        return isViewing(tripod) && !arm;
+    }
+
+    /** Кадр идёт с ручного щупальца этой машины. */
+    public static boolean isViewingArm(TripodEntity tripod) {
+        return isViewing(tripod) && arm;
+    }
+
     public static boolean active() {
         return eye != null && Minecraft.getInstance().getCameraEntity() == eye;
+    }
+
+    /** Кадр идёт с ручного щупальца, а не с камеры. */
+    public static boolean arm() {
+        return active() && arm;
     }
 
     /** Сколько тиков идёт передача с камеры: для эффекта переключения. */
@@ -51,14 +67,17 @@ public final class ProbeView {
     static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         TripodEntity tripod = PilotClient.piloted();
-        boolean wanted = tripod != null && mc.player != null && mc.level != null
-                && PilotClient.weapon() == TripodPilot.Weapon.CAMERA
-                && tripod.probeState() == ProbeCamera.State.ACTIVE;
+        TripodPilot.Weapon weapon = PilotClient.weapon();
+        boolean ready = tripod != null && mc.player != null && mc.level != null;
+        boolean wanted = ready && (weapon == TripodPilot.Weapon.CAMERA && tripod.probeState() == TentacleTip.State.ACTIVE
+                || weapon == TripodPilot.Weapon.ARM && tripod.armState() == TentacleTip.State.ACTIVE);
         if (!wanted) {
             stop(mc);
             return;
         }
-        if (eye == null || viewing != tripod) {
+        boolean fromArm = weapon == TripodPilot.Weapon.ARM;
+        if (eye == null || viewing != tripod || arm != fromArm) {
+            arm = fromArm;
             start(mc, tripod);
         }
         ticks++;
@@ -74,12 +93,18 @@ public final class ProbeView {
     }
 
     private static Vec3 lensPoint(TripodEntity tripod, float partialTick) {
+        if (arm) {
+            Vec3 look = Vec3.directionFromRotation(tripod.armPitch(), tripod.armYaw());
+            return tripod.armPosition(partialTick).add(look.scale(LENS_OFFSET));
+        }
         Vec3 look = Vec3.directionFromRotation(tripod.probePitch(), tripod.probeYaw());
         return tripod.probePosition(partialTick).add(look.scale(LENS_OFFSET));
     }
 
     private static void start(Minecraft mc, TripodEntity tripod) {
+        boolean fromArm = arm;
         stop(mc);
+        arm = fromArm;
         eye = new Marker(EntityType.MARKER, mc.level);
         Vec3 at = lensPoint(tripod, 1.0f);
         eye.setPos(at.x, at.y, at.z);

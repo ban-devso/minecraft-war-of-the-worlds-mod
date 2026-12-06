@@ -114,6 +114,7 @@ public final class DevShots {
             case "sneak" -> mc.options.keyShift;
             case "cage" -> PilotClient.CAGE;
             case "view" -> PilotClient.VIEW;
+            case "armcage" -> PilotClient.ARM_TO_CAGE;
             default -> null;
         };
     }

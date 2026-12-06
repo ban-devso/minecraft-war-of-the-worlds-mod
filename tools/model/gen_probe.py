@@ -5,7 +5,9 @@
 растягивает и ставит звенья вдоль изгиба.
 
 Пиксели Blockbench (16 px = 1 блок). Линза смотрит на +Z, центр головы в нуле.
-Части: head, segment. Атлас 256: металл оправы, корпус, линза, звено.
+Части: head, segment; для ручного щупальца — claw_palm (гнездо клешни) и
+claw_finger (один палец в плоскости +Y; рендерер ставит три через 120° и сводит их
+вокруг шарнира FINGER_PIVOT по оси X). Атлас 256: металл оправы, корпус, линза, звено.
 Запуск: python3 tools/model/gen_probe.py src/main/resources/assets/wotw
 """
 import json
@@ -70,6 +72,25 @@ def tooth(mesh, angle, width):
         quads.append([(corners[n], normal, mesh.uv("steel", *uv)) for n, uv in zip(names, uvs)])
 
 
+FINGER_PIVOT = (0.0, 2.8, 0.5)
+
+
+def claw(mesh):
+    """Клешня смотрит на +Z: гнездо-втулка и крючковатый палец, загнутый к оси."""
+    palm = [(0.0, -5.5), (2.4, -5.5), (2.7, -4.6), (2.7, -2.0), (3.4, -1.6), (3.6, -0.6), (3.2, 0.4),
+            (2.0, 0.9), (0.0, 1.0)]
+    tm.lathe(mesh, "claw_palm", "housing", palm, axis=AXIS, sides=20)
+    tm.torus(mesh, "claw_palm", "steel", (0.0, 0.0, -1.1), AXIS, 3.5, 0.45, sides=20, ring_sides=6)
+    points = [FINGER_PIVOT, (0.0, 4.3, 3.6), (0.0, 5.0, 7.2), (0.0, 4.3, 10.4), (0.0, 2.6, 12.4),
+              (0.0, 0.9, 12.8)]
+    count = len(points) - 1
+    for i in range(count):
+        r0 = 1.15 - 0.7 * i / count
+        r1 = 1.15 - 0.7 * (i + 1) / count
+        tm.tube(mesh, "claw_finger", "steel", points[i], points[i + 1], r0, r1, sides=8, caps=i in (0, count - 1))
+        tm.sphere(mesh, "claw_finger", "steel", points[i], r0 * 1.05, sides=8, rings=4)
+
+
 def segment(mesh):
     """Звено: труба 1 блок вдоль +Y с утолщением-муфтой посередине."""
     length = 16.0
@@ -102,6 +123,7 @@ def main(assets):
     mesh = tm.Mesh(atlas=ATLAS, tiles=TILES, tile=TILE)
     head(mesh)
     segment(mesh)
+    claw(mesh)
     os.makedirs(f"{assets}/mesh", exist_ok=True)
     with open(f"{assets}/mesh/probe.json", "w") as f:
         json.dump(mesh.to_json(), f, separators=(",", ":"))

@@ -95,6 +95,7 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(PilotClient.CATEGORY, "War of the Worlds", "Война миров");
         add(PilotClient.CAGE.getName(), "Tripod: open cage", "Триножник: открыть клетку");
         add(PilotClient.VIEW.getName(), "Tripod: hood view / third person", "Триножник: вид из колпака / третье лицо");
+        add(PilotClient.ARM_TO_CAGE.getName(), "Tripod: grapple to cage", "Триножник: щупальце-рука в клетку");
         add(PilotHud.KEY_LINK, "LINK ESTABLISHED", "СВЯЗЬ УСТАНОВЛЕНА");
         add(PilotHud.KEY_ANGLE, "OUT OF SECTOR", "ВНЕ СЕКТОРА");
         add(PilotHud.KEY_HULL, "HULL", "КОРПУС");
@@ -121,6 +122,16 @@ final class WotwLanguageProvider extends LanguageProvider {
         add(PilotHud.KEY_PROBE_CONTROLS,
                 "WASD CRAWL   MOUSE LOOK   SPACE/SHIFT UP/DOWN   LMB LAMP   RMB/WHEEL STOW",
                 "WASD ПОЛЗТИ   МЫШЬ СМОТРЕТЬ   ПРОБЕЛ/SHIFT ВЫШЕ/НИЖЕ   ЛКМ ФОНАРЬ   ПКМ/КОЛЕСО СВЕРНУТЬ");
+        add(PilotHud.KEY_ARM, "GRAPPLE", "ЩУПАЛЬЦЕ-РУКА");
+        add(PilotHud.KEY_CARRYING, "HOLDING", "ДЕРЖИТ");
+        add(PilotHud.KEY_ARM_TITLE, "GRAPPLE TENTACLE", "ЩУПАЛЬЦЕ-РУКА");
+        add(PilotHud.KEY_ARM_HOLDING, "HOLDING: %s", "ДЕРЖИТ: %s");
+        add(PilotHud.KEY_ARM_EMPTY, "CLAW EMPTY", "КЛЕШНЯ ПУСТА");
+        add(PilotHud.KEY_ARM_BREAKING, "BREAKING", "ВЫЛАМЫВАЕТ");
+        add(PilotHud.KEY_ARM_CONTROLS,
+                "WASD CRAWL   SPACE/SHIFT UP/DOWN   LMB GRAB/THROW, HOLD BREAK   R TO CAGE   RMB/WHEEL STOW",
+                "WASD ПОЛЗТИ   ПРОБЕЛ/SHIFT ВЫШЕ/НИЖЕ   ЛКМ ХВАТАТЬ/БРОСИТЬ, ДЕРЖАТЬ ЛОМАТЬ   R В КЛЕТКУ   "
+                        + "ПКМ/КОЛЕСО СВЕРНУТЬ");
         add(PilotHud.KEY_CAGE, "CAGE %s/%s", "КЛЕТКА %s/%s");
         add(PilotHud.KEY_LIFE, "LIFE SENSED: %s", "ПРИЗНАКИ ЖИЗНИ: %s");
         add(PilotHud.KEY_CONTROLS, "W WALK   LMB FIRE   RMB/WHEEL WEAPON   G CAGE   V VIEW   SHIFT LEAVE",

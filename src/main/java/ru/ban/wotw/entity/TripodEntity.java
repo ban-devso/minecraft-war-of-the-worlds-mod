@@ -61,10 +61,12 @@ import ru.ban.wotw.entity.tripod.TripodLegs;
 import ru.ban.wotw.entity.tripod.TripodTerrain;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwItems;
+import ru.ban.wotw.weapon.ArmTentacle;
 import ru.ban.wotw.weapon.Ballistics;
 import ru.ban.wotw.WotwSounds;
 import ru.ban.wotw.weapon.HeatRay;
 import ru.ban.wotw.weapon.ProbeCamera;
+import ru.ban.wotw.weapon.TentacleTip;
 import ru.ban.wotw.world.RedWeed;
 import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -198,6 +200,15 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Vector3f> DATA_PROBE_LOOK =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    /** Ручное щупальце: состояние, позиция, взгляд (yaw, pitch, доля выламывания), id пойманного. */
+    private static final EntityDataAccessor<Byte> DATA_ARM_STATE =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Vector3f> DATA_ARM_POS =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Vector3f> DATA_ARM_LOOK =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Integer> DATA_ARM_HELD =
+            SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.INT);
     /** Доля падения сбитой машины: 0 — стоит, 1 — лежит. */
     private static final EntityDataAccessor<Float> DATA_FALL =
             SynchedEntityData.defineId(TripodEntity.class, EntityDataSerializers.FLOAT);
@@ -236,6 +247,9 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     private final ProbeCamera probe = new ProbeCamera(this);
     private Vec3 probePrev;
     private Vec3 probeCurr;
+    private final ArmTentacle arm = new ArmTentacle(this);
+    private Vec3 armPrev;
+    private Vec3 armCurr;
 
     private double walked;
     private int nextUllaTick;
@@ -359,9 +373,13 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         builder.define(DATA_GRAB_VICTIM, -1);
         builder.define(DATA_GRAB_PROGRESS, 0.0f);
         builder.define(DATA_LIFT_START, new Vector3f());
-        builder.define(DATA_PROBE_STATE, (byte) ProbeCamera.State.STOWED.ordinal());
+        builder.define(DATA_PROBE_STATE, (byte) TentacleTip.State.STOWED.ordinal());
         builder.define(DATA_PROBE_POS, new Vector3f());
         builder.define(DATA_PROBE_LOOK, new Vector3f());
+        builder.define(DATA_ARM_STATE, (byte) TentacleTip.State.STOWED.ordinal());
+        builder.define(DATA_ARM_POS, new Vector3f());
+        builder.define(DATA_ARM_LOOK, new Vector3f());
+        builder.define(DATA_ARM_HELD, -1);
     }
 
     @Override
@@ -426,6 +444,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             tickClientBeam();
             probePrev = probeCurr == null ? probePosition() : probeCurr;
             probeCurr = probePosition();
+            armPrev = armCurr == null ? armPosition() : armCurr;
+            armCurr = armPosition();
         }
     }
 
@@ -469,7 +489,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         if (downed || isLifeless() || pilot() == null && !probe.isDebugHeld()) {
             probe.stow((ServerLevel) level());
         }
+        if (downed || isLifeless() || pilot() == null) {
+            arm.stow((ServerLevel) level());
+        }
         syncProbe();
+        syncArm();
         if (downed || isLifeless()) {
             return;
         }
@@ -780,12 +804,56 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         entityData.set(DATA_PROBE_LOOK, new Vector3f(probe.yaw(), probe.pitch(), probe.lamp() ? 1.0f : 0.0f));
     }
 
+    private void syncArm() {
+        entityData.set(DATA_ARM_STATE, (byte) arm.state().ordinal());
+        entityData.set(DATA_ARM_POS, toVector(arm.position()));
+        entityData.set(DATA_ARM_LOOK, new Vector3f(arm.yaw(), arm.pitch(), arm.breakProgress()));
+        entityData.set(DATA_ARM_HELD, arm.held() == null ? -1 : arm.held().getId());
+    }
+
+    public ArmTentacle arm() {
+        return arm;
+    }
+
+    public TentacleTip.State armState() {
+        return TentacleTip.State.values()[entityData.get(DATA_ARM_STATE)];
+    }
+
+    public Vec3 armPosition() {
+        return toVec(entityData.get(DATA_ARM_POS));
+    }
+
+    /** Кончик ручного щупальца между тиками (клиент). */
+    public Vec3 armPosition(float partialTick) {
+        if (armPrev == null || armCurr == null) {
+            return armPosition();
+        }
+        return armPrev.lerp(armCurr, partialTick);
+    }
+
+    public float armYaw() {
+        return entityData.get(DATA_ARM_LOOK).x;
+    }
+
+    public float armPitch() {
+        return entityData.get(DATA_ARM_LOOK).y;
+    }
+
+    public float armBreakProgress() {
+        return entityData.get(DATA_ARM_LOOK).z;
+    }
+
+    /** id существа, которое висит на ручном щупальце, или -1. */
+    public int armHeldId() {
+        return entityData.get(DATA_ARM_HELD);
+    }
+
     public ProbeCamera probe() {
         return probe;
     }
 
-    public ProbeCamera.State probeState() {
-        return ProbeCamera.State.values()[entityData.get(DATA_PROBE_STATE)];
+    public TentacleTip.State probeState() {
+        return TentacleTip.State.values()[entityData.get(DATA_PROBE_STATE)];
     }
 
     public Vec3 probePosition() {
@@ -890,12 +958,20 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             passenger.resetFallDistance();
             return;
         }
+        if (passenger.getId() == armHeldId()) {
+            // Пойманный ручным щупальцем висит под кончиком
+            Vec3 at = level().isClientSide ? armPosition(1.0f) : arm.position();
+            Vec3 feet = at.subtract(0.0, ArmTentacle.HANG_DROP + passenger.getBbHeight(), 0.0);
+            callback.accept(passenger, feet.x, feet.y, feet.z);
+            passenger.resetFallDistance();
+            return;
+        }
         int seatIndex = 0;
         for (Entity other : getPassengers()) {
             if (other == passenger) {
                 break;
             }
-            seatIndex += isPilot(other) ? 0 : 1;
+            seatIndex += isPilot(other) || other.getId() == armHeldId() ? 0 : 1;
         }
         Vec3 pos = grab.passengerPosition(passenger, seatIndex, progress,
                 toVec(entityData.get(DATA_LIFT_START)));
@@ -1444,11 +1520,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         return entity != null && entity.getId() == entityData.get(DATA_PILOT);
     }
 
-    /** Пленники в клетке — все пассажиры, кроме пилота. */
+    /** Пленники в клетке — все пассажиры, кроме пилота и того, кто висит на ручном щупальце. */
     public int cageCount() {
         int count = 0;
         for (Entity passenger : getPassengers()) {
-            count += isPilot(passenger) ? 0 : 1;
+            count += isPilot(passenger) || passenger.getId() == armHeldId() ? 0 : 1;
         }
         return count;
     }
@@ -1740,8 +1816,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             box = box.inflate(TripodGeometry.EYE_HEIGHT + RENDER_RADIUS, 0.0, TripodGeometry.EYE_HEIGHT + RENDER_RADIUS);
         }
         // Камера на щупальце видна, даже когда сама машина вне кадра
-        if (probeState() != ProbeCamera.State.STOWED) {
+        if (probeState() != TentacleTip.State.STOWED) {
             box = box.minmax(new AABB(probePosition(), probePosition()).inflate(1.0));
+        }
+        if (armState() != TentacleTip.State.STOWED) {
+            box = box.minmax(new AABB(armPosition(), armPosition()).inflate(1.0));
         }
         // Луч виден, даже когда сама машина вне кадра
         return beamState() == HeatRay.State.FIRING ? box.minmax(new AABB(beamEnd(), beamEnd())) : box;
