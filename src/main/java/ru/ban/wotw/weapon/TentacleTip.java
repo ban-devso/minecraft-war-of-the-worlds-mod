@@ -14,7 +14,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.entity.TripodEntity;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
@@ -203,7 +203,7 @@ public abstract class TentacleTip {
         for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(swept.minX, swept.minY, swept.minZ),
                 BlockPos.containing(swept.maxX, swept.maxY, swept.maxZ))) {
             BlockState block = level.getBlockState(at);
-            boolean window = block.is(Tags.Blocks.GLASS_BLOCKS) || block.is(Tags.Blocks.GLASS_PANES);
+            boolean window = block.is(Tags.Blocks.GLASS) || block.is(Tags.Blocks.GLASS_PANES);
             boolean door = block.is(BlockTags.WOODEN_DOORS);
             if ((window || door) && BlockEditBudget.tryConsume(level, owner)) {
                 level.destroyBlock(at.immutable(), door, owner);

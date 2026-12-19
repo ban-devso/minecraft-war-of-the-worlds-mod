@@ -3,10 +3,10 @@ package ru.ban.wotw;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 import ru.ban.wotw.entity.CylinderEntity;
 import ru.ban.wotw.entity.FieldGunEntity;
 import ru.ban.wotw.entity.MartianEntity;
@@ -21,12 +21,11 @@ public final class WotwEntities {
     /** Трекинг 16 чанков: машину видно издалека. */
     private static final int TRIPOD_TRACKING_RANGE = 16;
 
-    public static final DeferredHolder<EntityType<?>, EntityType<TripodEntity>> TRIPOD =
+    public static final RegistryObject<EntityType<TripodEntity>> TRIPOD =
             ENTITIES.register("tripod", () -> EntityType.Builder
                     .of(TripodEntity::new, MobCategory.MONSTER)
                     .sized(TripodEntity.WIDTH, TripodEntity.HEIGHT)
-                    .eyeHeight(TripodEntity.EYE_HEIGHT)
-                    .clientTrackingRange(TRIPOD_TRACKING_RANGE)
+                                        .clientTrackingRange(TRIPOD_TRACKING_RANGE)
                     .fireImmune()
                     .build(WotwMod.id("tripod").toString()));
 
@@ -34,7 +33,7 @@ public final class WotwEntities {
     private static final int CANISTER_UPDATE_INTERVAL = 2;
     private static final float CANISTER_SIZE = 0.5f;
 
-    public static final DeferredHolder<EntityType<?>, EntityType<SmokeCanisterEntity>> SMOKE_CANISTER =
+    public static final RegistryObject<EntityType<SmokeCanisterEntity>> SMOKE_CANISTER =
             ENTITIES.register("smoke_canister", () -> EntityType.Builder
                     .<SmokeCanisterEntity>of(SmokeCanisterEntity::new, MobCategory.MISC)
                     .sized(CANISTER_SIZE, CANISTER_SIZE)
@@ -44,7 +43,7 @@ public final class WotwEntities {
 
     private static final int GUN_TRACKING_RANGE = 10;
 
-    public static final DeferredHolder<EntityType<?>, EntityType<FieldGunEntity>> FIELD_GUN =
+    public static final RegistryObject<EntityType<FieldGunEntity>> FIELD_GUN =
             ENTITIES.register("field_gun", () -> EntityType.Builder
                     .<FieldGunEntity>of(FieldGunEntity::new, MobCategory.MISC)
                     .sized(1.8f, 1.4f)
@@ -52,7 +51,7 @@ public final class WotwEntities {
                     .build(WotwMod.id("field_gun").toString()));
 
     /** Снаряд виден издалека и обновляется каждый тик: быстрый. */
-    public static final DeferredHolder<EntityType<?>, EntityType<ShellEntity>> SHELL =
+    public static final RegistryObject<EntityType<ShellEntity>> SHELL =
             ENTITIES.register("shell", () -> EntityType.Builder
                     .<ShellEntity>of(ShellEntity::new, MobCategory.MISC)
                     .sized(0.3f, 0.3f)
@@ -60,16 +59,15 @@ public final class WotwEntities {
                     .updateInterval(1)
                     .build(WotwMod.id("shell").toString()));
 
-    public static final DeferredHolder<EntityType<?>, EntityType<MartianEntity>> MARTIAN =
+    public static final RegistryObject<EntityType<MartianEntity>> MARTIAN =
             ENTITIES.register("martian", () -> EntityType.Builder
                     .of(MartianEntity::new, MobCategory.CREATURE)
                     .sized(1.8f, 2.4f)
-                    .eyeHeight(1.05f)
-                    .clientTrackingRange(10)
+                                        .clientTrackingRange(10)
                     .build(WotwMod.id("martian").toString()));
 
     /** Цилиндр огромный и падает издалека: трекинг 16 чанков, обновление каждый тик. */
-    public static final DeferredHolder<EntityType<?>, EntityType<CylinderEntity>> CYLINDER =
+    public static final RegistryObject<EntityType<CylinderEntity>> CYLINDER =
             ENTITIES.register("cylinder", () -> EntityType.Builder
                     .<CylinderEntity>of(CylinderEntity::new, MobCategory.MISC)
                     .sized((float) (CylinderEntity.RADIUS * 2), (float) (CylinderEntity.RADIUS * 2))

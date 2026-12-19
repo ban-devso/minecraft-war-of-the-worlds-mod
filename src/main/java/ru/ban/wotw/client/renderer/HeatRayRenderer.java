@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -26,14 +25,7 @@ import ru.ban.wotw.weapon.HeatRay;
  * visibleBeam делает его ярким.
  */
 final class HeatRayRenderer {
-    static final RenderType ADDITIVE = RenderType.create("wotw_heat_ray",
-            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, true,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
-                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
-                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false));
+    static final RenderType ADDITIVE = Types.ADDITIVE;
 
     private static final float[] CORE = {1.0f, 0.97f, 0.85f};
     private static final float[] GLOW = {1.0f, 0.55f, 0.2f};
@@ -165,7 +157,24 @@ final class HeatRayRenderer {
     }
 
     private static void vertex(VertexConsumer buffer, Matrix4f pose, Vec3 p, float[] rgb, float alpha) {
-        buffer.addVertex(pose, (float) p.x, (float) p.y, (float) p.z)
-                .setColor(rgb[0], rgb[1], rgb[2], Mth.clamp(alpha, 0.0f, 1.0f));
+        buffer.vertex(pose, (float) p.x, (float) p.y, (float) p.z)
+                .color(rgb[0], rgb[1], rgb[2], Mth.clamp(alpha, 0.0f, 1.0f)).endVertex();
+    }
+
+    /** В 1.20.1 состояния рендера защищены: тип собирается в наследнике RenderType. */
+    private abstract static class Types extends RenderType {
+        static final RenderType ADDITIVE = RenderType.create("wotw_heat_ray",
+                DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
+                        .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setCullState(NO_CULL)
+                        .createCompositeState(false));
+
+        private Types(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize,
+                      boolean affectsCrumbling, boolean sortOnUpload, Runnable setup, Runnable clear) {
+            super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setup, clear);
+        }
     }
 }

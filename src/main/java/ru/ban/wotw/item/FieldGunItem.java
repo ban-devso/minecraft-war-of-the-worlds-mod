@@ -30,7 +30,7 @@ public class FieldGunItem extends Item {
             return InteractionResult.FAIL;
         }
         float yaw = context.getPlayer() != null ? context.getPlayer().getYRot() : 0.0f;
-        gun.moveTo(Vec3.atBottomCenterOf(pos), yaw, 0.0f);
+        gun.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, yaw, 0.0f);
         gun.setAim(yaw, 0.0f);
         if (!level.noCollision(gun, gun.getBoundingBox())) {
             return InteractionResult.FAIL;

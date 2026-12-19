@@ -72,11 +72,11 @@ public class FieldGunEntity extends Entity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(DATA_YAW, 0.0f);
-        builder.define(DATA_PITCH, 0.0f);
-        builder.define(DATA_RELOAD, 0);
-        builder.define(DATA_AMMO, (byte) 0);
+    protected void defineSynchedData() {
+        entityData.define(DATA_YAW, 0.0f);
+        entityData.define(DATA_PITCH, 0.0f);
+        entityData.define(DATA_RELOAD, 0);
+        entityData.define(DATA_AMMO, (byte) 0);
     }
 
     public void setAim(float yaw, float pitch) {

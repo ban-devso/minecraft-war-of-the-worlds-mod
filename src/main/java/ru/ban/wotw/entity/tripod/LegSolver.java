@@ -1,5 +1,7 @@
 package ru.ban.wotw.entity.tripod;
 
+import net.minecraft.util.Mth;
+
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -29,7 +31,7 @@ public final class LegSolver {
         } else {
             u.div(dist);
         }
-        double reach = Math.clamp(dist, Math.abs(thigh - shin) + EPS, thigh + shin - EPS);
+        double reach = Mth.clamp(dist, Math.abs(thigh - shin) + EPS, thigh + shin - EPS);
         double along = (thigh * thigh - shin * shin + reach * reach) / (2.0 * reach);
         double side = Math.sqrt(Math.max(0.0, thigh * thigh - along * along));
 

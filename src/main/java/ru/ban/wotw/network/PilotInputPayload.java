@@ -1,29 +1,27 @@
 package ru.ban.wotw.network;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
-import ru.ban.wotw.WotwMod;
+import java.util.function.Supplier;
+
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkEvent;
 import ru.ban.wotw.entity.TripodEntity;
 
 /** Кнопки пилота (огонь, клетка) и выбранное оружие; клиент шлёт каждый тик, пока управляет машиной. */
-public record PilotInputPayload(short buttons, byte weapon) implements CustomPacketPayload {
-    public static final Type<PilotInputPayload> TYPE = new Type<>(WotwMod.id("pilot_input"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, PilotInputPayload> CODEC = StreamCodec.composite(
-            ByteBufCodecs.SHORT, PilotInputPayload::buttons,
-            ByteBufCodecs.BYTE, PilotInputPayload::weapon,
-            PilotInputPayload::new);
+public record PilotInputPayload(short buttons, byte weapon) {
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeShort(buttons);
+        buf.writeByte(weapon);
+    }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static PilotInputPayload decode(FriendlyByteBuf buf) {
+        return new PilotInputPayload(buf.readShort(), buf.readByte());
     }
 
     /** Сервер, главный поток: принимается только от пилота этой машины. */
-    public static void handle(PilotInputPayload payload, IPayloadContext context) {
-        if (context.player().getVehicle() instanceof TripodEntity tripod && tripod.isPilot(context.player())) {
+    public static void handle(PilotInputPayload payload, Supplier<NetworkEvent.Context> context) {
+        ServerPlayer player = context.get().getSender();
+        if (player != null && player.getVehicle() instanceof TripodEntity tripod && tripod.isPilot(player)) {
             tripod.pilotControls().receive(payload.buttons() & 0xFFFF, payload.weapon());
         }
     }

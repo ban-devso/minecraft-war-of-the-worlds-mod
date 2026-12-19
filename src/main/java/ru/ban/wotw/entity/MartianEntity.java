@@ -2,6 +2,7 @@ package ru.ban.wotw.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -126,7 +127,9 @@ public class MartianEntity extends PathfinderMob {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        NbtUtils.readBlockPos(tag, "Home").ifPresent(this::setHome);
+        if (tag.contains("Home", Tag.TAG_COMPOUND)) {
+            setHome(NbtUtils.readBlockPos(tag.getCompound("Home")));
+        }
         if (tag.contains("BornAt")) {
             bornAt = tag.getLong("BornAt");
         }

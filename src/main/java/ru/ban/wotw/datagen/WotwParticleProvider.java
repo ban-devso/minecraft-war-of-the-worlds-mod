@@ -2,8 +2,8 @@ package ru.ban.wotw.datagen;
 
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
-import net.neoforged.neoforge.common.data.ParticleDescriptionProvider;
+import net.minecraftforge.common.data.ExistingFileHelper;
+import net.minecraftforge.common.data.ParticleDescriptionProvider;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.WotwParticles;
 

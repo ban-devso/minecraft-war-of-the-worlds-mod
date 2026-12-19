@@ -1,19 +1,14 @@
 package ru.ban.wotw;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import ru.ban.wotw.client.FieldGunHud;
 import ru.ban.wotw.client.PilotClient;
 import ru.ban.wotw.client.PilotHud;
@@ -25,14 +20,10 @@ import ru.ban.wotw.client.renderer.CylinderRenderer;
 import ru.ban.wotw.client.renderer.FieldGunRenderer;
 import ru.ban.wotw.client.renderer.MartianRenderer;
 import ru.ban.wotw.client.renderer.TripodRenderer;
-import ru.ban.wotw.config.WotwClientConfig;
 
-@Mod(value = WotwMod.MODID, dist = Dist.CLIENT)
-@EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = WotwMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class WotwModClient {
-    public WotwModClient(ModContainer container) {
-        container.registerConfig(ModConfig.Type.CLIENT, WotwClientConfig.SPEC);
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    private WotwModClient() {
     }
 
     @SubscribeEvent
@@ -56,7 +47,7 @@ public final class WotwModClient {
     }
 
     @SubscribeEvent
-    static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+    static void onRegisterGuiOverlays(RegisterGuiOverlaysEvent event) {
         TripodHealthHud.register(event);
         FieldGunHud.register(event);
         PilotHud.register(event);

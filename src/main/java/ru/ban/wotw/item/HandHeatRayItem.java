@@ -35,7 +35,7 @@ public class HandHeatRayItem extends Item {
     }
 
     @Override
-    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+    public int getUseDuration(ItemStack stack) {
         return 72000;
     }
 
@@ -55,7 +55,7 @@ public class HandHeatRayItem extends Item {
         Vec3 from = user.getEyePosition().add(user.getViewVector(1.0f).scale(0.6)).add(0.0, -0.2, 0.0);
         Vec3 dir = user.getViewVector(1.0f);
         if (level instanceof ServerLevel server) {
-            int used = getUseDuration(stack, user) - remaining;
+            int used = getUseDuration(stack) - remaining;
             float damage = used % DAMAGE_INTERVAL == 0 ? DAMAGE : 0.0f;
             Vec3 end = HeatRay.shoot(server, user, from, dir, WotwConfig.HAND_HEAT_RAY_RANGE.get(), damage);
             server.sendParticles(ParticleTypes.FLAME, end.x, end.y, end.z, 2, 0.1, 0.1, 0.1, 0.01);
@@ -63,8 +63,7 @@ public class HandHeatRayItem extends Item {
                 level.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.FIRECHARGE_USE,
                         SoundSource.PLAYERS, 0.6f, 1.6f);
             }
-            stack.hurtAndBreak(1, user, user.getUsedItemHand() == InteractionHand.MAIN_HAND
-                    ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+            stack.hurtAndBreak(1, user, u -> u.broadcastBreakEvent(u.getUsedItemHand()));
         } else {
             // Тонкий светящийся след луча на клиенте
             double range = WotwConfig.HAND_HEAT_RAY_RANGE.get();

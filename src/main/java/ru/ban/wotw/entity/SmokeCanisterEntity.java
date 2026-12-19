@@ -32,8 +32,8 @@ public class SmokeCanisterEntity extends ThrowableItemProjectile {
     }
 
     @Override
-    protected double getDefaultGravity() {
-        return GRAVITY;
+    protected float getGravity() {
+        return (float) GRAVITY;
     }
 
     /** Машины (и свои, и чужие) канистру не останавливают: она вылетает из трубы между ног. */

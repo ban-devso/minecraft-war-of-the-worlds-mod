@@ -5,10 +5,10 @@ import java.util.Map;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.TickEvent;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.config.WotwConfig;
 
@@ -25,13 +25,16 @@ public final class BlockEditBudget {
     }
 
     @SubscribeEvent
-    static void onServerTick(ServerTickEvent.Pre event) {
+    static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
         USED.clear();
     }
 
     /** Разрешено ли этой сущности менять мир вообще (без расхода бюджета). */
     public static boolean mayGrief(ServerLevel level, Entity source) {
-        return !WotwConfig.RESPECT_MOB_GRIEFING.get() || EventHooks.canEntityGrief(level, source);
+        return !WotwConfig.RESPECT_MOB_GRIEFING.get() || ForgeEventFactory.getMobGriefingEvent(level, source);
     }
 
     /** Списывает одно изменение блока; {@code false} — в этом тике больше нельзя. */

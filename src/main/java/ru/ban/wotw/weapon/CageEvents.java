@@ -1,8 +1,8 @@
 package ru.ban.wotw.weapon;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.entity.EntityMountEvent;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
 

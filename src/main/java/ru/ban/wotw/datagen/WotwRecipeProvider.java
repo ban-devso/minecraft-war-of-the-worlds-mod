@@ -1,11 +1,11 @@
 package ru.ban.wotw.datagen;
 
-import java.util.concurrent.CompletableFuture;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.data.recipes.RecipeOutput;
+import java.util.function.Consumer;
+
+import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.SimpleCookingRecipeBuilder;
@@ -17,7 +17,7 @@ import ru.ban.wotw.WotwItems;
 
 final class WotwRecipeProvider extends RecipeProvider {
     /** Инструмент или броня по ванильной схеме: I — слиток сплава, S — палка. */
-    private static void tool(RecipeOutput output, net.minecraft.world.level.ItemLike result, String... rows) {
+    private static void tool(Consumer<FinishedRecipe> output, net.minecraft.world.level.ItemLike result, String... rows) {
         ShapedRecipeBuilder builder = ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, result);
         for (String row : rows) {
             builder.pattern(row);
@@ -29,12 +29,12 @@ final class WotwRecipeProvider extends RecipeProvider {
         builder.unlockedBy("has_alloy", has(WotwItems.MARTIAN_ALLOY_INGOT.get())).save(output);
     }
 
-    WotwRecipeProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
-        super(output, registries);
+    WotwRecipeProvider(PackOutput output) {
+        super(output);
     }
 
     @Override
-    protected void buildRecipes(RecipeOutput output) {
+    protected void buildRecipes(Consumer<FinishedRecipe> output) {
         // Ствол из железных блоков, лафет из брёвен, колёса из досок
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, WotwItems.FIELD_GUN.get())
                 .pattern("BBI")

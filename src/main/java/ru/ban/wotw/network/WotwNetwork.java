@@ -1,20 +1,29 @@
 package ru.ban.wotw.network;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+import ru.ban.wotw.WotwMod;
 
 public final class WotwNetwork {
     private static final String VERSION = "1";
+
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(WotwMod.id("main"),
+            () -> VERSION, VERSION::equals, VERSION::equals);
 
     private WotwNetwork() {
     }
 
     public static void register(IEventBus modBus) {
-        modBus.addListener(WotwNetwork::onRegister);
+        CHANNEL.messageBuilder(PilotInputPayload.class, 0, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PilotInputPayload::encode)
+                .decoder(PilotInputPayload::decode)
+                .consumerMainThread(PilotInputPayload::handle)
+                .add();
     }
 
-    private static void onRegister(RegisterPayloadHandlersEvent event) {
-        event.registrar(VERSION).playToServer(PilotInputPayload.TYPE, PilotInputPayload.CODEC,
-                PilotInputPayload::handle);
+    public static void sendToServer(Object message) {
+        CHANNEL.sendToServer(message);
     }
 }

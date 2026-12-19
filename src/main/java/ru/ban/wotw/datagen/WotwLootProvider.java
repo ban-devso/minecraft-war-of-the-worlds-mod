@@ -2,9 +2,7 @@ package ru.ban.wotw.datagen;
 
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.data.loot.LootTableProvider;
@@ -17,14 +15,14 @@ final class WotwLootProvider {
     private WotwLootProvider() {
     }
 
-    static LootTableProvider create(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
+    static LootTableProvider create(PackOutput output) {
         return new LootTableProvider(output, Set.of(),
-                List.of(new LootTableProvider.SubProviderEntry(Blocks::new, LootContextParamSets.BLOCK)), registries);
+                List.of(new LootTableProvider.SubProviderEntry(Blocks::new, LootContextParamSets.BLOCK)));
     }
 
     private static final class Blocks extends BlockLootSubProvider {
-        Blocks(HolderLookup.Provider registries) {
-            super(Set.of(), FeatureFlags.REGISTRY.allFlags(), registries);
+        Blocks() {
+            super(Set.of(), FeatureFlags.REGISTRY.allFlags());
         }
 
         @Override

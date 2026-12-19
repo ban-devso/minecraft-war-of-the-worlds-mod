@@ -2,7 +2,6 @@ package ru.ban.wotw.client;
 
 import java.util.Random;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,7 +14,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.config.WotwClientConfig;
 import ru.ban.wotw.config.WotwConfig;
@@ -97,11 +96,12 @@ public final class PilotHud {
     private PilotHud() {
     }
 
-    public static void register(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(WotwMod.id("pilot"), PilotHud::render);
+    public static void register(RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll("pilot", (gui, graphics, partialTick, width, height) ->
+                render(graphics, partialTick));
     }
 
-    private static void render(GuiGraphics g, DeltaTracker delta) {
+    private static void render(GuiGraphics g, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         TripodEntity tripod = PilotClient.piloted();
         if (tripod == null || mc.player == null || mc.options.hideGui || !WotwClientConfig.PILOT_HUD.get()) {
@@ -110,13 +110,13 @@ public final class PilotHud {
         Font font = mc.font;
         int w = g.guiWidth();
         int h = g.guiHeight();
-        float time = PilotClient.linkedTicks() + delta.getGameTimeDeltaPartialTick(true);
+        float time = PilotClient.linkedTicks() + partialTick;
         if (ProbeView.arm()) {
-            arm(g, font, tripod, w, h, ProbeView.ticks() + delta.getGameTimeDeltaPartialTick(true));
+            arm(g, font, tripod, w, h, ProbeView.ticks() + partialTick);
             return;
         }
         if (ProbeView.active()) {
-            probe(g, font, tripod, w, h, ProbeView.ticks() + delta.getGameTimeDeltaPartialTick(true));
+            probe(g, font, tripod, w, h, ProbeView.ticks() + partialTick);
             return;
         }
 

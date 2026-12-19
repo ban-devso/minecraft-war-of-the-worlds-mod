@@ -1,6 +1,5 @@
 package ru.ban.wotw.block;
 
-import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -16,16 +15,9 @@ import ru.ban.wotw.world.RedWeed;
 
 /** Красная трава на суше: растёт только у воды и сама расползается вдоль берегов. */
 public class RedWeedBlock extends BushBlock {
-    public static final MapCodec<RedWeedBlock> CODEC = simpleCodec(RedWeedBlock::new);
-
     public RedWeedBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(RedWeed.BLEACHED, false));
-    }
-
-    @Override
-    protected MapCodec<? extends BushBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -34,12 +26,12 @@ public class RedWeedBlock extends BushBlock {
     }
 
     @Override
-    protected boolean isRandomlyTicking(BlockState state) {
+    public boolean isRandomlyTicking(BlockState state) {
         return true;
     }
 
     @Override
-    protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         RedWeed.tick(state, level, pos, random);
     }
 

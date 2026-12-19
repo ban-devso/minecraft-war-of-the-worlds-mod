@@ -17,8 +17,8 @@ import ru.ban.wotw.entity.tripod.TripodFall;
 import ru.ban.wotw.entity.tripod.TripodGeometry;
 import ru.ban.wotw.weapon.HeatRay;
 import ru.ban.wotw.weapon.TentacleGrab;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.state.BoneSnapshot;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.state.BoneSnapshot;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 
@@ -329,7 +329,7 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
         Vector3f endLocal = new Vector3f(pivots[0]).sub(0.0f, TENTACLE_LENGTH_MODEL, 0.0f);
         // Щупальце вытягивается целиком: корень масштабируется вокруг своей опоры
         Vector3f rootPos = new Matrix4f(bodyFrame).transformPosition(pivot(root), new Vector3f());
-        float stretch = Math.clamp(rootPos.distance(target) / TENTACLE_LENGTH_MODEL, 1.0f,
+        float stretch = Mth.clamp(rootPos.distance(target) / TENTACLE_LENGTH_MODEL, 1.0f,
                 (float) TripodGeometry.TENTACLE_MAX_STRETCH);
         root.updateScale(stretch, stretch, stretch);
         Matrix4f rootFrame = new Matrix4f(bodyFrame).mul(local(root));
@@ -357,7 +357,7 @@ public class TripodModel extends DefaultedEntityGeoModel<TripodEntity> {
     }
 
     private GeoBone bone(String name) {
-        return getAnimationProcessor().getBone(name);
+        return (GeoBone) getAnimationProcessor().getBone(name);
     }
 
     private static void setRotation(GeoBone bone, Vector3f rot) {

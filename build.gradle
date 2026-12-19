@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.149'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.149'
     id 'idea'
 }
 
@@ -36,33 +36,17 @@ repositories {
             includeGroup('com.eliotlash.mclib')
         }
     }
-    maven {
-        name = 'CurseMaven'
-        url = 'https://cursemaven.com'
-        content {
-            includeGroup('curse.maven')
-        }
-    }
-}
-
-// Референсный мод Ground Zero Tripods: только для ручного сравнения в
-// отдельном клиенте runClientRef, в сборку и runServer не попадает.
-configurations {
-    referenceMod {
-        transitive = false
-    }
 }
 
 base {
     archivesName = mod_id
 }
 
-// Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// Minecraft 1.20.1 работает на Java 17
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-neoForge {
-    // Specify the version of NeoForge to use.
-    version = project.neo_version
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
 
     parchment {
         mappingsVersion = project.parchment_mappings_version
@@ -78,13 +62,9 @@ neoForge {
         client {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
         }
 
-        clientRef {
-            client()
-            gameDirectory = project.file('run-ref')
-        }
 
         // Клиент для проверок без человека: сам заходит на runServer и снимает
         // кадры по запросу (см. DevShots и tools/server/shot.sh)
@@ -99,7 +79,7 @@ neoForge {
         server {
             server()
             programArgument '--nogui'
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
         }
 
         // This run config launches GameTestServer and runs all registered gametests, then exits.
@@ -107,7 +87,7 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
         }
 
         data {
@@ -144,10 +124,6 @@ neoForge {
         }
     }
 
-    unitTest {
-        enable()
-        testedMod = mods."${mod_id}"
-    }
 }
 
 // Sets up a dependency configuration called 'localRuntime'.
@@ -159,10 +135,8 @@ configurations {
 }
 
 dependencies {
-    referenceMod 'curse.maven:ground-zero-tripods-1802816:10063491'
-
     // GeckoLib: models, bones and animations for the tripod, Martians and the cylinder
-    implementation "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
+    modImplementation "software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckolib_version}"
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -196,7 +170,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
+            forge_version          : forge_version,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
@@ -212,7 +186,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
 // this works with both building through Gradle and the IDE.
 sourceSets.main.resources.srcDir generateModMetadata
 // To avoid having to run "generateModMetadata" manually, make it run on every project reload
-neoForge.ideSyncTask generateModMetadata
+legacyForge.ideSyncTask generateModMetadata
 
 // Example configuration to allow publishing using the maven-publish plugin
 publishing {
@@ -235,6 +209,7 @@ tasks.named('test', Test) {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+    options.compilerArgs += ['-Xmaxerrs', '2000']
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
@@ -245,10 +220,3 @@ idea {
     }
 }
 
-tasks.register('installReferenceMod', Sync) {
-    from configurations.referenceMod
-    into 'run-ref/mods'
-}
-tasks.matching { it.name == 'runClientRef' }.configureEach {
-    dependsOn 'installReferenceMod'
-}

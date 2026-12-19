@@ -5,25 +5,26 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 import ru.ban.wotw.block.BlackPowderLayerBlock;
 import ru.ban.wotw.block.RedWeedBlock;
 import ru.ban.wotw.block.RedWeedMatBlock;
 
 public final class WotwBlocks {
-    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(WotwMod.MODID);
+    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, WotwMod.MODID);
 
-    public static final DeferredBlock<BlackPowderLayerBlock> BLACK_POWDER = BLOCKS.registerBlock("black_powder",
-            BlackPowderLayerBlock::new, BlockBehaviour.Properties.of()
+    public static final RegistryObject<BlackPowderLayerBlock> BLACK_POWDER = BLOCKS.register("black_powder",
+            () -> new BlackPowderLayerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLACK)
                     .strength(0.1f)
                     .sound(SoundType.SAND)
                     .pushReaction(PushReaction.DESTROY)
-                    .replaceable());
+                    .replaceable()));
 
-    public static final DeferredBlock<RedWeedBlock> RED_WEED = BLOCKS.registerBlock("red_weed", RedWeedBlock::new,
+    public static final RegistryObject<RedWeedBlock> RED_WEED = BLOCKS.register("red_weed", () -> new RedWeedBlock(
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
                     .noCollission()
@@ -31,15 +32,15 @@ public final class WotwBlocks {
                     .sound(SoundType.WET_GRASS)
                     .offsetType(BlockBehaviour.OffsetType.XZ)
                     .pushReaction(PushReaction.DESTROY)
-                    .replaceable());
+                    .replaceable()));
 
-    public static final DeferredBlock<RedWeedMatBlock> RED_WEED_MAT = BLOCKS.registerBlock("red_weed_mat",
-            RedWeedMatBlock::new, BlockBehaviour.Properties.of()
+    public static final RegistryObject<RedWeedMatBlock> RED_WEED_MAT = BLOCKS.register("red_weed_mat",
+            () -> new RedWeedMatBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
                     .instabreak()
                     .sound(SoundType.LILY_PAD)
                     .noOcclusion()
-                    .pushReaction(PushReaction.DESTROY));
+                    .pushReaction(PushReaction.DESTROY)));
 
     private WotwBlocks() {
     }

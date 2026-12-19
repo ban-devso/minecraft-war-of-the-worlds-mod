@@ -9,18 +9,19 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
-import net.neoforged.neoforge.client.event.RenderLivingEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraft.client.Camera;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import ru.ban.wotw.network.WotwNetwork;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.config.WotwClientConfig;
 import ru.ban.wotw.entity.TripodEntity;
@@ -47,10 +48,12 @@ public final class PilotClient {
             GLFW.GLFW_KEY_R, CATEGORY);
 
     private static final Set<ResourceLocation> HIDDEN_LAYERS = Set.of(
-            VanillaGuiLayers.HOTBAR, VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.FOOD_LEVEL,
-            VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL, VanillaGuiLayers.ARMOR_LEVEL,
-            VanillaGuiLayers.AIR_LEVEL, VanillaGuiLayers.CROSSHAIR, VanillaGuiLayers.VEHICLE_HEALTH,
-            VanillaGuiLayers.JUMP_METER, VanillaGuiLayers.SELECTED_ITEM_NAME);
+            VanillaGuiOverlay.HOTBAR.id(), VanillaGuiOverlay.PLAYER_HEALTH.id(), VanillaGuiOverlay.FOOD_LEVEL.id(),
+            VanillaGuiOverlay.EXPERIENCE_BAR.id(), VanillaGuiOverlay.ARMOR_LEVEL.id(),
+            VanillaGuiOverlay.AIR_LEVEL.id(), VanillaGuiOverlay.CROSSHAIR.id(), VanillaGuiOverlay.MOUNT_HEALTH.id(),
+            VanillaGuiOverlay.JUMP_BAR.id(), VanillaGuiOverlay.ITEM_NAME.id());
+
+    private static final double VANILLA_CAMERA_DISTANCE = 4.0;
 
     private static int weapon;
     private static int linkedTicks;
@@ -85,7 +88,10 @@ public final class PilotClient {
     }
 
     @SubscribeEvent
-    static void onTick(ClientTickEvent.Post event) {
+    static void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         TripodEntity tripod = piloted();
         if (tripod == null) {
@@ -132,7 +138,7 @@ public final class PilotClient {
             buttons |= mc.options.keyLeft.isDown() ? TripodPilot.BUTTON_LEFT : 0;
             buttons |= mc.options.keyRight.isDown() ? TripodPilot.BUTTON_RIGHT : 0;
         }
-        PacketDistributor.sendToServer(new PilotInputPayload((short) buttons, (byte) weapon));
+        WotwNetwork.sendToServer(new PilotInputPayload((short) buttons, (byte) weapon));
     }
 
     private static void cycleWeapon(int step) {
@@ -153,8 +159,8 @@ public final class PilotClient {
 
     @SubscribeEvent
     static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (piloted() != null && event.getScrollDeltaY() != 0.0) {
-            cycleWeapon(event.getScrollDeltaY() > 0 ? -1 : 1);
+        if (piloted() != null && event.getScrollDelta() != 0.0) {
+            cycleWeapon(event.getScrollDelta() > 0 ? -1 : 1);
             event.setCanceled(true);
         }
     }
@@ -178,16 +184,26 @@ public final class PilotClient {
         }
     }
 
+    /**
+     * Третье лицо пилота — далеко за машиной. В 1.20.1 нет события дальности камеры: камера
+     * уже отъехала на штатные 4 блока, отодвигаем её дальше с той же проверкой стен.
+     */
     @SubscribeEvent
-    static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
-        if (piloted() != null) {
-            event.setDistance(WotwClientConfig.THIRD_PERSON_DISTANCE.get().floatValue());
+    static void onCameraDistance(ViewportEvent.ComputeCameraAngles event) {
+        Camera camera = event.getCamera();
+        if (piloted() == null || !camera.isDetached()) {
+            return;
+        }
+        double extra = WotwClientConfig.THIRD_PERSON_DISTANCE.get() - VANILLA_CAMERA_DISTANCE;
+        if (extra > 0.0) {
+            camera.move(-camera.getMaxZoom(extra), 0.0, 0.0);
         }
     }
 
     @SubscribeEvent
-    static void onLayer(RenderGuiLayerEvent.Pre event) {
-        if (piloted() != null && WotwClientConfig.PILOT_HUD.get() && HIDDEN_LAYERS.contains(event.getName())) {
+    static void onLayer(RenderGuiOverlayEvent.Pre event) {
+        if (piloted() != null && WotwClientConfig.PILOT_HUD.get()
+                && HIDDEN_LAYERS.contains(event.getOverlay().id())) {
             event.setCanceled(true);
         }
     }

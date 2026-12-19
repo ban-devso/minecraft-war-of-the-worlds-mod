@@ -3,9 +3,9 @@ package ru.ban.wotw;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 
 /**
  * Звуки синтезируются скриптом {@code tools/sounds/gen_sounds.py}.
@@ -22,22 +22,22 @@ public final class WotwSounds {
     public static final int AMBIENT_RANGE = 48;
     public static final int HEAT_RAY_RANGE = 64;
 
-    public static final DeferredHolder<SoundEvent, SoundEvent> TRIPOD_ULLA = register("tripod.ulla", ULLA_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> TRIPOD_DEATH = register("tripod.death", ULLA_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> TRIPOD_STEP = register("tripod.step", STEP_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> TRIPOD_STEAM = register("tripod.steam", STEAM_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> TRIPOD_HURT = register("tripod.hurt", HURT_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> TRIPOD_AMBIENT =
+    public static final RegistryObject<SoundEvent> TRIPOD_ULLA = register("tripod.ulla", ULLA_RANGE);
+    public static final RegistryObject<SoundEvent> TRIPOD_DEATH = register("tripod.death", ULLA_RANGE);
+    public static final RegistryObject<SoundEvent> TRIPOD_STEP = register("tripod.step", STEP_RANGE);
+    public static final RegistryObject<SoundEvent> TRIPOD_STEAM = register("tripod.steam", STEAM_RANGE);
+    public static final RegistryObject<SoundEvent> TRIPOD_HURT = register("tripod.hurt", HURT_RANGE);
+    public static final RegistryObject<SoundEvent> TRIPOD_AMBIENT =
             register("tripod.ambient", AMBIENT_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> HEAT_RAY_CHARGE =
+    public static final RegistryObject<SoundEvent> HEAT_RAY_CHARGE =
             register("heat_ray.charge", HEAT_RAY_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> HEAT_RAY_LOOP =
+    public static final RegistryObject<SoundEvent> HEAT_RAY_LOOP =
             register("heat_ray.loop", HEAT_RAY_RANGE);
 
     public static final int GUN_RANGE = 192;
     public static final int GUN_LOAD_RANGE = 16;
-    public static final DeferredHolder<SoundEvent, SoundEvent> FIELD_GUN_FIRE = register("field_gun.fire", GUN_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> FIELD_GUN_LOAD =
+    public static final RegistryObject<SoundEvent> FIELD_GUN_FIRE = register("field_gun.fire", GUN_RANGE);
+    public static final RegistryObject<SoundEvent> FIELD_GUN_LOAD =
             register("field_gun.load", GUN_LOAD_RANGE);
 
     private WotwSounds() {
@@ -47,8 +47,8 @@ public final class WotwSounds {
         SOUNDS.register(modBus);
     }
 
-    private static DeferredHolder<SoundEvent, SoundEvent> register(String name, int range) {
+    private static RegistryObject<SoundEvent> register(String name, int range) {
         return SOUNDS.register(name, () -> SoundEvent.createFixedRangeEvent(
-                ResourceLocation.fromNamespaceAndPath(WotwMod.MODID, name), range));
+                WotwMod.id(name), range));
     }
 }

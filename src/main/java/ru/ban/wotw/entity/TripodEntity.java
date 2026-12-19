@@ -48,7 +48,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.entity.PartEntity;
+import net.minecraftforge.entity.PartEntity;
 import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.entity.ai.StrideNavigation;
 import ru.ban.wotw.entity.ai.StrideWanderGoal;
@@ -72,11 +72,11 @@ import ru.ban.wotw.weapon.TentacleTip;
 import ru.ban.wotw.world.RedWeed;
 import ru.ban.wotw.weapon.TentacleGrab;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
@@ -352,38 +352,38 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
         for (EntityDataAccessor<Vector3f> foot : DATA_FEET) {
-            builder.define(foot, new Vector3f());
+            entityData.define(foot, new Vector3f());
         }
-        builder.define(DATA_LEGS_READY, false);
-        builder.define(DATA_STEP_LEG, (byte) -1);
-        builder.define(DATA_STEP_PROGRESS, 0.0f);
-        builder.define(DATA_FALL, 0.0f);
-        builder.define(DATA_RAY_BROKEN, false);
-        builder.define(DATA_PILOT, -1);
-        builder.define(DATA_LIFELESS, false);
-        builder.define(DATA_SMOKE_COOLDOWN, 0);
-        builder.define(DATA_FALL_DIR, new Vector3f(0.0f, 0.0f, 1.0f));
+        entityData.define(DATA_LEGS_READY, false);
+        entityData.define(DATA_STEP_LEG, (byte) -1);
+        entityData.define(DATA_STEP_PROGRESS, 0.0f);
+        entityData.define(DATA_FALL, 0.0f);
+        entityData.define(DATA_RAY_BROKEN, false);
+        entityData.define(DATA_PILOT, -1);
+        entityData.define(DATA_LIFELESS, false);
+        entityData.define(DATA_SMOKE_COOLDOWN, 0);
+        entityData.define(DATA_FALL_DIR, new Vector3f(0.0f, 0.0f, 1.0f));
         for (EntityDataAccessor<Float> leg : DATA_LEG_HEALTH) {
-            builder.define(leg, 1.0f);
+            entityData.define(leg, 1.0f);
         }
-        builder.define(DATA_BEAM_STATE, (byte) HeatRay.State.IDLE.ordinal());
-        builder.define(DATA_BEAM_END, new Vector3f());
-        builder.define(DATA_GRAB_PHASE, (byte) TentacleGrab.Phase.IDLE.ordinal());
-        builder.define(DATA_GRAB_TENTACLE, (byte) 0);
-        builder.define(DATA_GRAB_TIP, new Vector3f());
-        builder.define(DATA_GRAB_VICTIM, -1);
-        builder.define(DATA_GRAB_PROGRESS, 0.0f);
-        builder.define(DATA_LIFT_START, new Vector3f());
-        builder.define(DATA_PROBE_STATE, (byte) TentacleTip.State.STOWED.ordinal());
-        builder.define(DATA_PROBE_POS, new Vector3f());
-        builder.define(DATA_PROBE_LOOK, new Vector3f());
-        builder.define(DATA_ARM_STATE, (byte) TentacleTip.State.STOWED.ordinal());
-        builder.define(DATA_ARM_POS, new Vector3f());
-        builder.define(DATA_ARM_LOOK, new Vector3f());
-        builder.define(DATA_ARM_HELD, -1);
+        entityData.define(DATA_BEAM_STATE, (byte) HeatRay.State.IDLE.ordinal());
+        entityData.define(DATA_BEAM_END, new Vector3f());
+        entityData.define(DATA_GRAB_PHASE, (byte) TentacleGrab.Phase.IDLE.ordinal());
+        entityData.define(DATA_GRAB_TENTACLE, (byte) 0);
+        entityData.define(DATA_GRAB_TIP, new Vector3f());
+        entityData.define(DATA_GRAB_VICTIM, -1);
+        entityData.define(DATA_GRAB_PROGRESS, 0.0f);
+        entityData.define(DATA_LIFT_START, new Vector3f());
+        entityData.define(DATA_PROBE_STATE, (byte) TentacleTip.State.STOWED.ordinal());
+        entityData.define(DATA_PROBE_POS, new Vector3f());
+        entityData.define(DATA_PROBE_LOOK, new Vector3f());
+        entityData.define(DATA_ARM_STATE, (byte) TentacleTip.State.STOWED.ordinal());
+        entityData.define(DATA_ARM_POS, new Vector3f());
+        entityData.define(DATA_ARM_LOOK, new Vector3f());
+        entityData.define(DATA_ARM_HELD, -1);
     }
 
     @Override
@@ -1449,8 +1449,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
      */
     private void salvage(ServerLevel level, Player player, ItemStack tool, InteractionHand hand) {
         player.getCooldowns().addCooldown(tool.getItem(), SALVAGE_COOLDOWN);
-        tool.hurtAndBreak(SALVAGE_TOOL_WEAR, player, hand == InteractionHand.MAIN_HAND
-                ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        tool.hurtAndBreak(SALVAGE_TOOL_WEAR, player, p -> p.broadcastBreakEvent(hand));
         salvaged++;
         Vec3 at = player.position().add(player.getViewVector(1.0f).scale(1.5)).add(0.0, 1.0, 0.0);
         drop(level, at, new ItemStack(WotwItems.MARTIAN_ALLOY_SCRAP.get(), 1 + random.nextInt(3)));
@@ -1469,7 +1468,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
             drop(level, at, new ItemStack(WotwItems.HAND_HEAT_RAY.get()));
             drop(level, at, new ItemStack(WotwItems.MARTIAN_ALLOY_SCRAP.get(), 3 + random.nextInt(4)));
             level.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 2.0, getZ(), 40, 4.0, 2.0, 4.0, 0.05);
-            level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), getSoundSource(),
+            level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE, getSoundSource(),
                     2.0f, 1.2f);
             grab.freeAll();
             discard();
@@ -1661,7 +1660,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         Vec3 dir = fallDirection();
         Vec3 hood = fallPivot(position()).add(dir.scale((CRUSH_FROM + CRUSH_TO) * 0.5));
         level.playSound(null, hood.x, hood.y, hood.z, WotwSounds.TRIPOD_STEP.get(), getSoundSource(), 1.0f, 0.5f);
-        level.playSound(null, hood.x, hood.y, hood.z, SoundEvents.GENERIC_EXPLODE.value(), getSoundSource(), 4.0f,
+        level.playSound(null, hood.x, hood.y, hood.z, SoundEvents.GENERIC_EXPLODE, getSoundSource(), 4.0f,
                 0.6f);
         for (double d = CRUSH_FROM; d <= CRUSH_TO; d += 2.0) {
             Vec3 p = fallPivot(position()).add(dir.scale(d));
@@ -1794,8 +1793,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     /** Позиция приходит каждый тик, сглаживает её интерполяция рендера. */
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
-        super.lerpTo(x, y, z, yRot, xRot, 1);
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+        super.lerpTo(x, y, z, yRot, xRot, 1, teleport);
     }
 
     @Override

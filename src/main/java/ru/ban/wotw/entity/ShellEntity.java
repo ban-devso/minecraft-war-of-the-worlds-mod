@@ -55,8 +55,8 @@ public class ShellEntity extends ThrowableItemProjectile {
     }
 
     @Override
-    protected double getDefaultGravity() {
-        return GRAVITY;
+    protected float getGravity() {
+        return (float) GRAVITY;
     }
 
     @Override
@@ -129,7 +129,7 @@ public class ShellEntity extends ThrowableItemProjectile {
         level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, BURST_SPARKS, 1.5, 1.5, 1.5, 0.6);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 12, 0.6, 0.6, 0.6, 0.05);
         level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0.0, 0.0, 0.0, 0.0);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), getSoundSource(), 3.0f, 1.5f);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE, getSoundSource(), 3.0f, 1.5f);
         discard();
     }
 }

@@ -3,20 +3,20 @@ package ru.ban.wotw;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 
 public final class WotwParticles {
     private static final DeferredRegister<ParticleType<?>> PARTICLES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, WotwMod.MODID);
 
     /** Клубы чёрного дыма; рассылаются сервером с дальней дистанцией. */
-    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLACK_SMOKE =
+    public static final RegistryObject<SimpleParticleType> BLACK_SMOKE =
             PARTICLES.register("black_smoke", () -> new SimpleParticleType(true));
 
     /** Бледно-зелёный пар из суставов; рождается на клиенте по шагам. */
-    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STEAM =
+    public static final RegistryObject<SimpleParticleType> STEAM =
             PARTICLES.register("steam", () -> new SimpleParticleType(true));
 
     private WotwParticles() {

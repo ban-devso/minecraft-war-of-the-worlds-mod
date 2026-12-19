@@ -105,9 +105,9 @@ public class CylinderEntity extends Entity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(DATA_STATE, (byte) State.FALLING.ordinal());
-        builder.define(DATA_PROGRESS, 0.0f);
+    protected void defineSynchedData() {
+        entityData.define(DATA_STATE, (byte) State.FALLING.ordinal());
+        entityData.define(DATA_PROGRESS, 0.0f);
     }
 
     public State state() {
@@ -227,7 +227,7 @@ public class CylinderEntity extends Entity {
             craterDone = true;
             settle(level);
         }
-        level.playSound(null, target.x, target.y, target.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE,
+        level.playSound(null, target.x, target.y, target.z, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE,
                 16.0f, 0.5f);
         level.playSound(null, target.x, target.y, target.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE,
                 16.0f, 0.6f);

@@ -1,5 +1,7 @@
 package ru.ban.wotw.client.model;
 
+import net.minecraft.util.Mth;
+
 import org.joml.Matrix3f;
 import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
@@ -74,7 +76,7 @@ public final class LegIk {
     /** Углы, при которых Rz(z)·Ry(y)·Rx(x) даёт заданный поворот. */
     public static Vector3f toEulerZyx(Quaternionf rotation, Vector3f out) {
         Matrix3f m = rotation.get(new Matrix3f());
-        float y = (float) Math.asin(Math.clamp(-m.m02, -1.0f, 1.0f));
+        float y = (float) Math.asin(Mth.clamp(-m.m02, -1.0f, 1.0f));
         float x = (float) Math.atan2(m.m12, m.m22);
         float z = (float) Math.atan2(m.m01, m.m00);
         return out.set(x, y, z);

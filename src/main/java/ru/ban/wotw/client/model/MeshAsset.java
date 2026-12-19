@@ -101,7 +101,7 @@ public final class MeshAsset {
             pose.transformPosition(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], POSITION);
             normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], NORMAL).normalize();
             int vertexColour = shades == null ? colour : shade(colour, shades[i]);
-            buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, vertexColour, uv[i * 2], uv[i * 2 + 1],
+            vertex(buffer, POSITION.x, POSITION.y, POSITION.z, vertexColour, uv[i * 2], uv[i * 2 + 1],
                     overlay, light, NORMAL.x, NORMAL.y, NORMAL.z);
         }
     }
@@ -121,9 +121,16 @@ public final class MeshAsset {
             pose.transformPosition(POSITION);
             normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], NORMAL).normalize();
             int vertexColour = shades == null ? colour : shade(colour, shades[i]);
-            buffer.addVertex(POSITION.x, POSITION.y, POSITION.z, vertexColour, uv[i * 2], uv[i * 2 + 1],
+            vertex(buffer, POSITION.x, POSITION.y, POSITION.z, vertexColour, uv[i * 2], uv[i * 2 + 1],
                     overlay, light, NORMAL.x, NORMAL.y, NORMAL.z);
         }
+    }
+
+    /** Вершина сетки: цвет ARGB одним числом, как у рендереров. */
+    public static void vertex(VertexConsumer buffer, float x, float y, float z, int argb, float u, float v,
+                              int overlay, int light, float nx, float ny, float nz) {
+        buffer.vertex(x, y, z, ((argb >> 16) & 0xFF) / 255.0f, ((argb >> 8) & 0xFF) / 255.0f, (argb & 0xFF) / 255.0f,
+                ((argb >>> 24) & 0xFF) / 255.0f, u, v, overlay, light, nx, ny, nz);
     }
 
     /** ARGB, умноженный по каналам RGB на затенение 0…1. */
@@ -140,7 +147,7 @@ public final class MeshAsset {
         Matrix4f pose = poseStack.last().pose();
         float[] p = part.positions();
         for (int i = 0, count = part.vertexCount(); i < count; i++) {
-            buffer.addVertex(pose, p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).setColor(r, g, b, a);
+            buffer.vertex(pose, p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).color(r, g, b, a).endVertex();
         }
     }
 

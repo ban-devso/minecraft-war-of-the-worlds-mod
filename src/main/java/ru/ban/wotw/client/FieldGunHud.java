@@ -1,12 +1,11 @@
 package ru.ban.wotw.client;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.FieldGunEntity;
 import ru.ban.wotw.item.ShellItem;
@@ -34,11 +33,12 @@ public final class FieldGunHud {
     private FieldGunHud() {
     }
 
-    public static void register(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.CROSSHAIR, WotwMod.id("field_gun"), FieldGunHud::render);
+    public static void register(RegisterGuiOverlaysEvent event) {
+        event.registerAbove(VanillaGuiOverlay.CROSSHAIR.id(), "field_gun",
+                (gui, graphics, partialTick, width, height) -> render(graphics, partialTick));
     }
 
-    private static void render(GuiGraphics graphics, DeltaTracker delta) {
+    private static void render(GuiGraphics graphics, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui || !(mc.player.getVehicle() instanceof FieldGunEntity gun)) {
             return;

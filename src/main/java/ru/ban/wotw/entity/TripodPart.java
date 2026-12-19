@@ -11,7 +11,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.entity.PartEntity;
+import net.minecraftforge.entity.PartEntity;
 import ru.ban.wotw.entity.tripod.TripodDamage;
 
 /** Хитбокс части триножника; урон уходит родителю с множителем зоны. */
@@ -44,11 +44,11 @@ public class TripodPart extends PartEntity<TripodEntity> {
         xOld = xo;
         yOld = yo;
         zOld = zo;
-        setPos(center.x, center.y - size.height() * 0.5, center.z);
+        setPos(center.x, center.y - size.height * 0.5, center.z);
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData() {
     }
 
     @Override

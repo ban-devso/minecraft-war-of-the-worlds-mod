@@ -1,8 +1,10 @@
 package ru.ban.wotw.datagen;
 
 import net.minecraft.data.PackOutput;
-import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraft.world.item.Item;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.client.model.generators.ItemModelProvider;
+import net.minecraftforge.common.data.ExistingFileHelper;
 import ru.ban.wotw.WotwItems;
 import ru.ban.wotw.WotwMod;
 
@@ -13,8 +15,8 @@ final class WotwItemModelProvider extends ItemModelProvider {
 
     @Override
     protected void registerModels() {
-        spawnEggItem(WotwItems.TRIPOD_SPAWN_EGG.get());
-        spawnEggItem(WotwItems.MARTIAN_SPAWN_EGG.get());
+        spawnEgg(WotwItems.TRIPOD_SPAWN_EGG.get());
+        spawnEgg(WotwItems.MARTIAN_SPAWN_EGG.get());
         basicItem(WotwItems.SMOKE_CANISTER.get());
         withExistingParent("red_weed", mcLoc("item/generated")).texture("layer0", modLoc("block/red_weed"));
         withExistingParent("red_weed_mat", mcLoc("item/generated")).texture("layer0", modLoc("block/red_weed_mat"));
@@ -31,11 +33,23 @@ final class WotwItemModelProvider extends ItemModelProvider {
         basicItem(WotwItems.MARTIAN_LEGGINGS.get());
         basicItem(WotwItems.MARTIAN_BOOTS.get());
         basicItem(WotwItems.LINK_TERMINAL.get());
-        handheldItem(WotwItems.MARTIAN_SWORD.get());
-        handheldItem(WotwItems.MARTIAN_PICKAXE.get());
-        handheldItem(WotwItems.MARTIAN_AXE.get());
-        handheldItem(WotwItems.MARTIAN_SHOVEL.get());
-        handheldItem(WotwItems.MARTIAN_HOE.get());
-        handheldItem(WotwItems.HAND_HEAT_RAY.get());
+        handheld(WotwItems.MARTIAN_SWORD.get());
+        handheld(WotwItems.MARTIAN_PICKAXE.get());
+        handheld(WotwItems.MARTIAN_AXE.get());
+        handheld(WotwItems.MARTIAN_SHOVEL.get());
+        handheld(WotwItems.MARTIAN_HOE.get());
+        handheld(WotwItems.HAND_HEAT_RAY.get());
+    }
+
+    private void spawnEgg(Item item) {
+        withExistingParent(name(item), mcLoc("item/template_spawn_egg"));
+    }
+
+    private void handheld(Item item) {
+        withExistingParent(name(item), mcLoc("item/handheld")).texture("layer0", modLoc("item/" + name(item)));
+    }
+
+    private static String name(Item item) {
+        return ForgeRegistries.ITEMS.getKey(item).getPath();
     }
 }

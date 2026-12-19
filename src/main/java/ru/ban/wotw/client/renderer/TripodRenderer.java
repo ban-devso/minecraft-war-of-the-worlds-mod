@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ru.ban.wotw.client.PilotClient;
@@ -53,14 +54,16 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
     /** Кость с гладкой сеткой рисуется сеткой, без сетки — кубами из geo.json. */
     @Override
     public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight,
-                                  int packedOverlay, int colour) {
+                                  int packedOverlay, float red, float green, float blue, float alpha) {
+        int colour = FastColor.ARGB32.color(Math.round(alpha * 255), Math.round(red * 255), Math.round(green * 255),
+                Math.round(blue * 255));
         if (bone.isHidden() || cockpit && !visibleFromCockpit(bone.getName())
                 || ArmRenderer.replacesBone(animatable, bone.getName())) {
             return;
         }
         MeshAsset.Part part = MeshAsset.TRIPOD.part(bone.getName());
         if (part == null) {
-            super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, colour);
+            super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, red, green, blue, alpha);
             return;
         }
         drawPart(poseStack, part, buffer, packedLight, packedOverlay, colour);
@@ -103,7 +106,7 @@ public class TripodRenderer extends GeoEntityRenderer<TripodEntity> {
             pose.transformPosition(p[i * 3] + bendX * hang, p[i * 3 + 1] + bendY * hang, p[i * 3 + 2] + bendZ * hang,
                     position);
             normalMatrix.transform(n[i * 3], n[i * 3 + 1], n[i * 3 + 2], normal).normalize();
-            buffer.addVertex(position.x, position.y, position.z, colour, uv[i * 2], uv[i * 2 + 1],
+            MeshAsset.vertex(buffer, position.x, position.y, position.z, colour, uv[i * 2], uv[i * 2 + 1],
                     overlay, light, normal.x, normal.y, normal.z);
         }
     }

@@ -6,7 +6,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -177,7 +177,7 @@ public final class ProbeCamera extends TentacleTip {
         }
         ListTag list = new ListTag();
         for (BlockPos at : lights) {
-            list.add(NbtUtils.writeBlockPos(at));
+            list.add(new IntArrayTag(new int[] {at.getX(), at.getY(), at.getZ()}));
         }
         tag.put(TAG_LIGHTS, list);
     }

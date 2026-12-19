@@ -3,7 +3,6 @@ package ru.ban.wotw.world;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,9 +10,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.entity.CylinderEntity;
@@ -35,11 +34,10 @@ public final class InvasionManager extends SavedData {
     private long lastLanding = Long.MIN_VALUE;
 
     private static InvasionManager get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(InvasionManager::new, InvasionManager::load, null), NAME);
+        return level.getDataStorage().computeIfAbsent(InvasionManager::load, InvasionManager::new, NAME);
     }
 
-    private static InvasionManager load(CompoundTag tag, HolderLookup.Provider registries) {
+    private static InvasionManager load(CompoundTag tag) {
         InvasionManager manager = new InvasionManager();
         manager.lastNight = tag.getLong("LastNight");
         manager.launched = tag.getInt("Launched");
@@ -48,7 +46,7 @@ public final class InvasionManager extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         tag.putLong("LastNight", lastNight);
         tag.putInt("Launched", launched);
         tag.putLong("LastLanding", lastLanding);
@@ -71,8 +69,11 @@ public final class InvasionManager extends SavedData {
     }
 
     @SubscribeEvent
-    static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD
+    static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.level instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD
                 || !WotwConfig.INVASION_ENABLED.get()) {
             return;
         }

@@ -164,7 +164,7 @@ public final class BlackSmokeCloud {
             if (d < HARMFUL_DENSITY) {
                 continue;
             }
-            if (victim.hurt(level.damageSources().source(WotwDamageTypes.BLACK_SMOKE, owner), damage * Math.min(1.0f, d))) {
+            if (victim.hurt(WotwDamageTypes.source(level, WotwDamageTypes.BLACK_SMOKE, owner), damage * Math.min(1.0f, d))) {
                 victim.addEffect(new MobEffectInstance(MobEffects.WITHER, WITHER_TICKS));
             }
         }

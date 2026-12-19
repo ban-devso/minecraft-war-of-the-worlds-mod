@@ -19,7 +19,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.entity.PartEntity;
+import net.minecraftforge.entity.PartEntity;
 import ru.ban.wotw.WotwDamageTypes;
 import ru.ban.wotw.config.WotwConfig;
 import ru.ban.wotw.world.BlockEditBudget;
@@ -156,8 +156,8 @@ public final class HeatRay {
 
     private static void burn(ServerLevel level, Entity victim, Entity self, float damage) {
         Entity hurtTarget = victim instanceof PartEntity<?> part ? part.getParent() : victim;
-        hurtTarget.igniteForSeconds(FIRE_SECONDS);
-        victim.hurt(level.damageSources().source(WotwDamageTypes.HEAT_RAY, self), damage);
+        hurtTarget.setSecondsOnFire(FIRE_SECONDS);
+        victim.hurt(WotwDamageTypes.source(level, WotwDamageTypes.HEAT_RAY, self), damage);
     }
 
     /** Действие на блок в точке попадания и соседей, в пределах бюджета. */

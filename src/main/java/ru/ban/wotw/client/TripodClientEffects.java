@@ -5,6 +5,7 @@ import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -13,12 +14,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.WotwParticles;
 import ru.ban.wotw.WotwSounds;
@@ -71,15 +71,23 @@ public final class TripodClientEffects {
         HeatRayLoopSound loop;
     }
 
+    /** В Forge 1.20.1 нет события тика сущности: обходим машины и цилиндры уровня после его тика. */
     @SubscribeEvent
-    static void onEntityTick(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof CylinderEntity cylinder && cylinder.level().isClientSide) {
-            tickCylinder(cylinder);
+    static void onLevelTick(TickEvent.ClientTickEvent event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (event.phase != TickEvent.Phase.END || level == null || Minecraft.getInstance().isPaused()) {
             return;
         }
-        if (!(event.getEntity() instanceof TripodEntity tripod) || !(tripod.level() instanceof ClientLevel level)) {
-            return;
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof CylinderEntity cylinder) {
+                tickCylinder(cylinder);
+            } else if (entity instanceof TripodEntity tripod) {
+                tickTripod(level, tripod);
+            }
         }
+    }
+
+    private static void tickTripod(ClientLevel level, TripodEntity tripod) {
         State state = STATES.computeIfAbsent(tripod, t -> new State());
         if (tripod.isDowned()) {
             tickDowned(level, tripod, state);
@@ -248,7 +256,10 @@ public final class TripodClientEffects {
     }
 
     @SubscribeEvent
-    static void onClientTick(ClientTickEvent.Post event) {
+    static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         shake = shake < 1.0e-3f ? 0.0f : shake * SHAKE_DECAY;
     }
 

@@ -18,9 +18,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import ru.ban.wotw.WotwEntities;
 import ru.ban.wotw.WotwMod;
 import ru.ban.wotw.entity.TripodEntity;
@@ -182,7 +182,7 @@ public final class WotwCommands {
         if (level.players().isEmpty()) {
             return 0;
         }
-        Player player = level.players().getFirst();
+        Player player = level.players().get(0);
         TripodEntity nearest = null;
         for (TripodEntity t : tripods(level)) {
             if (!t.isDowned() && (nearest == null || t.distanceToSqr(player) < nearest.distanceToSqr(player))) {
@@ -199,7 +199,7 @@ public final class WotwCommands {
         if (level.players().isEmpty()) {
             return 0;
         }
-        Player player = level.players().getFirst();
+        Player player = level.players().get(0);
         int applied = 0;
         for (TripodEntity t : tripods(level)) {
             applied += t.applyPart(player, subsystem) ? 1 : 0;
@@ -213,7 +213,7 @@ public final class WotwCommands {
     private static int gunFire(CommandContext<CommandSourceStack> ctx) {
         Vec3 target = Vec3Argument.getVec3(ctx, "target");
         ServerLevel level = ctx.getSource().getLevel();
-        Player shooter = level.players().isEmpty() ? null : level.players().getFirst();
+        Player shooter = level.players().isEmpty() ? null : level.players().get(0);
         int fired = 0;
         for (FieldGunEntity gun : level.getEntities(WotwEntities.FIELD_GUN.get(), e -> true)) {
             if (shooter != null && gun.debugFire(shooter, target)) {

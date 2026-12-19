@@ -7,11 +7,10 @@ import java.nio.file.Path;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
 import ru.ban.wotw.WotwMod;
 
 /**
@@ -41,7 +40,10 @@ public final class DevShots {
     }
 
     @SubscribeEvent
-    static void onClientTick(ClientTickEvent.Post event) {
+    static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (!ENABLED || pending != null || mc.level == null) {
             return;
@@ -72,7 +74,10 @@ public final class DevShots {
      * «look yaw pitch» — повернуть взгляд игрока.
      */
     @SubscribeEvent
-    static void onInputTick(ClientTickEvent.Pre event) {
+    static void onInputTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (!ENABLED || mc.level == null) {
             return;
@@ -120,7 +125,10 @@ public final class DevShots {
     }
 
     @SubscribeEvent
-    static void onRenderFrame(RenderFrameEvent.Post event) {
+    static void onRenderFrame(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         if (pending == null || ++frames < SETTLE_FRAMES) {
             return;
         }
