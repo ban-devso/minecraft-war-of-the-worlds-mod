@@ -118,7 +118,8 @@ public class ShellEntity extends ThrowableItemProjectile {
     private void burst(ServerLevel level, Vec3 at) {
         AABB zone = new AABB(at, at).inflate(BURST_RADIUS);
         for (Entity entity : level.getEntities(this, zone, this::isTarget)) {
-            double distance = entity.getBoundingBox().getCenter().distanceTo(at);
+            // До ближайшей точки части: колпак широкий, от центра взрыватель срабатывал вне радиуса
+            double distance = Math.sqrt(entity.getBoundingBox().distanceToSqr(at));
             if (distance > BURST_RADIUS) {
                 continue;
             }
