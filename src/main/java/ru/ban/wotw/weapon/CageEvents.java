@@ -18,7 +18,10 @@ public final class CageEvents {
 
     @SubscribeEvent
     static void onMount(EntityMountEvent event) {
-        if (!event.isDismounting() || !(event.getEntityBeingMounted() instanceof TripodEntity tripod)) {
+        // Решает только сервер: клиент при обновлении пассажиров снимает и сажает всех заново,
+        // и отменённая там высадка оставляла отпущенных в клетке
+        if (event.getLevel().isClientSide() || !event.isDismounting()
+                || !(event.getEntityBeingMounted() instanceof TripodEntity tripod)) {
             return;
         }
         var passenger = event.getEntityMounting();
