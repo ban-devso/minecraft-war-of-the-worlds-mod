@@ -40,6 +40,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
@@ -388,10 +390,14 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
     protected void registerGoals() {
         goalSelector.addGoal(2, new TripodAttackGoal(this));
         goalSelector.addGoal(5, new StrideWanderGoal(this));
-        targetSelector.addGoal(1, new HurtByTargetGoal(this, TripodEntity.class));
+        // Ответ на удар: в том числе захваченной игроком машине, напавшей первой
+        targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new TripodTargetGoal<>(this, Player.class));
         targetSelector.addGoal(3, new TripodTargetGoal<>(this, IronGolem.class));
         targetSelector.addGoal(4, new TripodTargetGoal<>(this, AbstractVillager.class));
+        // Охотится на всё живое: монстры и животные (марсиане — PathfinderMob, сюда не входят)
+        targetSelector.addGoal(5, new TripodTargetGoal<>(this, Monster.class));
+        targetSelector.addGoal(6, new TripodTargetGoal<>(this, Animal.class));
     }
 
     /** Новая цель — сигнал «улла»: триножники рядом без цели берут её же. */
@@ -1050,6 +1056,29 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
                 list[i].moveCenterTo(list[i].getBoundingBox().getCenter().lerp(laid, progress));
             }
         }
+    }
+
+    /**
+     * Дикие машины друг друга не ранят. Захваченная игроком бьёт любые; дикая бьёт
+     * захваченную, только когда та напала первой и стала её целью (ответ на удар, «улла»).
+     */
+    private boolean isSparedBy(DamageSource source) {
+        if (!(source.getEntity() instanceof TripodEntity attacker) || attacker == this) {
+            return false;
+        }
+        if (attacker.owner() != null) {
+            return false;
+        }
+        return owner == null || attacker.getTarget() != this;
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return super.isInvulnerableTo(source) || isSparedBy(source);
+    }
+
+    public TripodPart hoodPart() {
+        return hoodPart;
     }
 
     boolean hurtPart(TripodPart part, DamageSource source, float amount) {

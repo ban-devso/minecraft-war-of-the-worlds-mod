@@ -34,7 +34,17 @@ public class TripodAttackGoal extends Goal {
     @Override
     public boolean canUse() {
         LivingEntity target = tripod.getTarget();
+        if (target instanceof TripodEntity other && (other.isDowned() || other.isLifeless())) {
+            // Сбитую машину не добивают: она уже не опасна
+            tripod.setTarget(null);
+            return false;
+        }
         return target != null && target.isAlive();
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return canUse();
     }
 
     @Override
@@ -75,11 +85,15 @@ public class TripodAttackGoal extends Goal {
         boolean inRange = tripod.distanceToSqr(target) < range * range;
         if (inRange && tripod.hasLineOfSight(target)) {
             tripod.stride().stop();
-            tripod.heatRay().aimAt(target, BEAM_REFRESH_TICKS);
+            // По машине бьют в колпак: основной хитбокс у неё у земли между ногами
+            tripod.heatRay().aimAt(target instanceof TripodEntity other ? other.hoodPart() : target,
+                    BEAM_REFRESH_TICKS);
             return;
         }
         tripod.heatRay().stop();
-        if (--smokeCooldown <= 0 && tripod.distanceToSqr(target) < SMOKE_RANGE * SMOKE_RANGE) {
+        // Чёрный дым машинам не вредит — по машине его не тратят
+        if (--smokeCooldown <= 0 && !(target instanceof TripodEntity)
+                && tripod.distanceToSqr(target) < SMOKE_RANGE * SMOKE_RANGE) {
             smokeCooldown = SMOKE_COOLDOWN;
             tripod.launchSmoke(target.position());
         }
