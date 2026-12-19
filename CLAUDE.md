@@ -4,11 +4,16 @@
 
 Полный план реализации: https://claude.ai/artifact/RJqmh1C8Dc2yShho3jY3U5. Этот файл — его сжатая рабочая версия. Если они расходятся, верен этот файл.
 
+## Ветки и версии
+
+- `master` — общая база; от неё ветки версий `mc1.21.1` и `mc1.20.1`. Новое делается в `mc1.21.1`, влито в `master`, переносится в `mc1.20.1` (cherry-pick или merge с правкой API).
+- **Эта ветка — `mc1.20.1`**: Minecraft 1.20.1, Forge 47.4.x, Java 17, GeckoLib 4.8.x для Forge.
+
 ## Стек
 
-- Minecraft 1.21.1, NeoForge 21.1.x, Java 21
-- ModDevGradle (MDK `NeoForgeMDKs/MDK-1.21.1-ModDevGradle`), Parchment-маппинги
-- GeckoLib 4.x для NeoForge 1.21.1 (последняя 4.9.x)
+- Minecraft 1.20.1, Forge 47.4.x (собирается против 47.4.0), Java 17
+- ModDevGradle, плагин `net.neoforged.moddev.legacyforge`, Parchment 1.20.1
+- GeckoLib 4.x для Forge 1.20.1 (4.8.6)
 - Модели и анимации: Blockbench через MCP-сервер `blockbench` (плагин jasonjgardner/blockbench-mcp-plugin)
 - Документация API: MCP `context7` (NeoForge, GeckoLib)
 
@@ -19,12 +24,12 @@
 ./gradlew runServer     # выделенный сервер: проверка, что client-only код не утёк в common
 ./gradlew runData       # datagen: рецепты, лут, теги, модели предметов, ru_ru/en_us
 ./gradlew build         # jar в build/libs
-./gradlew test          # unit-тесты (neoForge.unitTest)
+./gradlew test          # unit-тесты (JUnit на classpath main)
 ```
 
-Проверка облика без человека: `./gradlew runClientDev` (каталог `run-client/`, не в git) сам заходит на запущенный `runServer` под ником Dev, `tools/server/shot.sh <имя>` снимает кадр в `run-client/screenshots/`, `tools/server/look_test.sh [префикс]` — серия кадров: издали, вблизи, на ходу, зарядка, луч днём и ночью. `./gradlew runClientRef` — клиент вместе с референсным модом Ground Zero Tripods (каталог `run-ref/`) для сравнения на глаз.
+Проверка облика без человека: `./gradlew runClientDev` (каталог `run-client-mc1.20.1/`, не в git) сам заходит на запущенный `runServer` под ником Dev, `tools/server/shot.sh <имя>` снимает кадр в `run-client-mc1.20.1/screenshots/`, `tools/server/look_test.sh [префикс]` — серия кадров: издали, вблизи, на ходу, зарядка, луч днём и ночью. Референсный клиент `runClientRef` есть только в ветке `mc1.21.1`.
 
-Проверка без клиента: в `run/server.properties` включён RCON (`enable-rcon=true`, порт 25575, только 127.0.0.1; каталог `run/` не в git). Запустить `./gradlew runServer` в фоне и слать команды `python3 tools/server/rcon.py "<команда>"`. `tools/server/walk_test.sh` водит триножник по четырём целям и печатает `/wotw debug tripods` и `tick query`.
+Проверка без клиента: в `run-mc1.20.1/server.properties` включён RCON (`enable-rcon=true`, порт 25575, только 127.0.0.1; каталог не в git, там же `eula.txt`). Запустить `./gradlew runServer` в фоне и слать команды `python3 tools/server/rcon.py "<команда>"`. `tools/server/walk_test.sh` водит триножник по четырём целям и печатает `/wotw debug tripods` и `forge tps` (команды `tick` в 1.20.1 нет).
 
 ## Правила работы
 
@@ -179,6 +184,8 @@ M0 (`m0-skeleton`) и M1 (`m1-walking`) закрыты. M1 проверен на
 M2 закрыт. Следующий шаг: ветка `m3-piloting` — полевая пушка, подбитые ноги, падение и «Сбит», ремонт, управление, HUD и камера (для HUD и управления сверяться с референсом в `runClientRef`). Облик дальше подтягивать по кадрам `look_test.sh`.
 
 ## Решения
+
+- 1.20.1 (ветка `mc1.20.1`): сборка — `legacyForge { version = "1.20.1-${forge_version}" }`, GeckoLib через `modImplementation`, jar `wotw-mc1.20.1-<версия>.jar` из `reobfJar`. Access transformer — только SRG-имена (`f_20899_` = `LivingEntity.jumping`, `m_90568_`/`m_90566_` — `Camera.move`/`getMaxZoom`), имена ищутся в `build/moddev/artifacts/namedToIntermediate.tsrg`. Один `@Mod` (`WotwMod`): клиентский конфиг регистрируется там же, экрана настроек нет (в Forge 1.20.1 нет встроенного). Подписчики событий шины мода — `bus = Bus.MOD` (`WotwModClient`, `WotwDataGenerators`). Сеть — `SimpleChannel` (`WotwNetwork`). Тик сущности на клиенте — обход `entitiesForRendering()` в `ClientTickEvent` (события тика сущности нет). HUD — `RegisterGuiOverlaysEvent`, скрытие — `RenderGuiOverlayEvent.Pre` по `VanillaGuiOverlay`. Дальняя камера пилота — сдвиг `Camera.move` в `ViewportEvent.ComputeCameraAngles` (события дальности нет). Вершины — `MeshAsset.vertex` (ARGB → float), тип рендера луча собирается в наследнике `RenderType` (состояния защищены). Сплав — `ForgeTier` (уровень алмаза) и свой `ArmorMaterial`; тегов брони по слотам нет. Высота глаз — `getStandingEyeHeight`. Урон своего типа — `WotwDamageTypes.source`. Каталоги запуска свои (`run-mc1.20.1`, `run-client-mc1.20.1`): мир 1.21.1 эта версия не откроет. Шаг полёта снаряда в 1.20.1 тот же, `Ballistics` общий.
 
 - Энергии у луча пока нет.
 - Триножник медленнее бегущего игрока.
