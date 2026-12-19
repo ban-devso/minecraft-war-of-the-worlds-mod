@@ -27,4 +27,4 @@ r "weather rain" > /dev/null
 sleep 15
 echo "порошок: $(r 'fill -100 69 -20 -80 75 0 air replace wotw:black_powder' | tail -2 | head -1)"
 echo "облака: $(r 'wotw debug clouds' | grep -c 'cloud cells')"
-r "weather clear" "tick query" | tail -3
+r "weather clear" "forge tps" | tail -3

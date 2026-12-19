@@ -70,7 +70,7 @@ legacyForge {
         // кадры по запросу (см. DevShots и tools/server/shot.sh)
         clientDev {
             client()
-            gameDirectory = project.file('run-client')
+            gameDirectory = project.file('run-client-mc1.20.1')
             systemProperty 'wotw.devshots', 'true'
             programArguments.addAll '--quickPlayMultiplayer', '127.0.0.1:25565', '--username', 'Dev',
                     '--width', '1600', '--height', '900'
@@ -101,6 +101,10 @@ legacyForge {
 
         // applies to all the run configs above
         configureEach {
+            // Свои каталоги запуска: мир 1.21.1 из run/ эта версия не откроет
+            if (gameDirectory.get().asFile.name == 'run') {
+                gameDirectory = project.file('run-mc1.20.1')
+            }
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
             // "SCAN": For mods scan.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Кадры облика триножника из клиента runClientDev (сервер и клиент уже запущены).
-# look_test.sh [префикс] — кадры в run-client/screenshots/<префикс>_*.png
+# look_test.sh [префикс] — кадры в run-client-mc1.20.1/screenshots/<префикс>_*.png
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 P="${1:-look}"
 r() { python3 -I "$ROOT/tools/server/rcon.py" "$@" > /dev/null; }

@@ -39,7 +39,7 @@ shoot "30.5 121.5 5.5" 80 6
 echo "mobGriefing=false, песок цел (ожидается passed):"
 r "execute if block 30 121 5 sand" | tail -2 | head -1
 r "gamerule mobGriefing true" > /dev/null
-r "tick query" | tail -3
+r "forge tps" | tail -3
 # Площадка на y=120 мешает другим тестам: машины ставят на неё стопы
 # /fill не больше 32768 блоков за раз: 61×61×8 = 29768
 r "kill @e[type=wotw:tripod]" "fill 0 120 0 60 127 60 air" > /dev/null

@@ -40,4 +40,6 @@ repo/
 !**/src/**/repo/
 run-ref/
 run-client/
+run-mc1.20.1/
+run-client-mc1.20.1/
 __pycache__/

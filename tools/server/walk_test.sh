@@ -17,4 +17,4 @@ for target in "-100 -100" "100 -90" "90 100" "-100 90"; do
     $RCON "wotw debug tripods" | grep '#'
   done
 done
-$RCON "tick query" | tail -3
+$RCON "forge tps" | tail -3

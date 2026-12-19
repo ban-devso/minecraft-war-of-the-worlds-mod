@@ -1,6 +1,6 @@
 #!/bin/bash
 # Сводный бой для критерия M2 (20 TPS): четыре триножника против жителей
-# и големов, mobGriefing включён. Печатает состояние машин и tick query.
+# и големов, mobGriefing включён. Печатает состояние машин и forge tps.
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 r() { python3 -I "$ROOT/tools/server/rcon.py" "$@"; }
 for _ in $(seq 1 180); do r "list" > /dev/null 2>&1 && break; sleep 1; done
@@ -18,5 +18,5 @@ for i in $(seq 1 8); do
   sleep 8
   r "wotw debug tripods" | grep '#' | sed -E 's/ end=[^ ]+//; s/ walked=[^ ]+//; s/ goal=.*//; s/ pos=[^ ]+ [^ ]+ [^ ]+//'
   echo "villagers: $(r 'execute if entity @e[type=villager]' | grep -oE 'Count: [0-9]+|passed' | head -1) golems: $(r 'execute if entity @e[type=iron_golem]' | grep -oE 'Count: [0-9]+|passed' | head -1)"
-  r "tick query" | grep -E 'Average|P50'
+  r "forge tps" | grep -E 'overworld|Overall'
 done

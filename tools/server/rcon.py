@@ -1,13 +1,13 @@
 """Мини-клиент RCON для headless-проверок: python3 tools/server/rcon.py "<команда>" ...
 
-Порт и пароль берутся из run/server.properties (enable-rcon=true, rcon.password=...).
+Порт и пароль берутся из run-mc1.20.1/server.properties (enable-rcon=true, rcon.password=...).
 """
 import pathlib
 import socket
 import struct
 import sys
 
-PROPS = pathlib.Path(__file__).resolve().parents[2] / "run" / "server.properties"
+PROPS = pathlib.Path(__file__).resolve().parents[2] / "run-mc1.20.1" / "server.properties"
 LOGIN, COMMAND = 3, 2
 
 

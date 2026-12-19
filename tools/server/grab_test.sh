@@ -25,5 +25,5 @@ echo "удар по щупальцу во время подъёма"
 r "wotw debug hittentacle" | grep tentacles
 sleep 1
 for _ in 1 2 3; do state; sleep 1; done
-r "tick query" | tail -3
+r "forge tps" | tail -3
 echo "житель: $(r 'data get entity @e[type=villager,limit=1] Pos' | grep -oE '\[[-0-9., d]+\]') в клетке: $(r 'execute if entity @e[type=villager,predicate=!minecraft:is_riding]' 2>/dev/null | grep -oE 'Test [a-z]+')"

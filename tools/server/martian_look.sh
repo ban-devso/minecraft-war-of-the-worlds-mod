@@ -3,13 +3,13 @@
 # волна щупалец), серия на ходу (щупальца тянут тушу), смерть. Нужны runServer и runClientDev.
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 P="${1:-martian}"
-SHOTS="$ROOT/run-client/screenshots"
+SHOTS="$ROOT/run-client-mc1.20.1/screenshots"
 r() { python3 -I "$ROOT/tools/server/rcon.py" "$@" > /dev/null; }
 shot() { "$ROOT/tools/server/shot.sh" "${P}_$1"; }
 # Серия: N кадров через K кадров рендера, ждём последний
 series() {
   rm -f "$SHOTS/${P}_$1"_*.png
-  printf '%s nogui %s %s' "${P}_$1" "$2" "$3" > "$ROOT/run-client/devshot.txt"
+  printf '%s nogui %s %s' "${P}_$1" "$2" "$3" > "$ROOT/run-client-mc1.20.1/devshot.txt"
   local last
   last="$SHOTS/${P}_$1_$(printf '%02d' $(($2 - 1))).png"
   for _ in $(seq 1 120); do [ -s "$last" ] && break; sleep 0.25; done

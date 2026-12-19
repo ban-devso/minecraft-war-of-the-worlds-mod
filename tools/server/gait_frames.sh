@@ -9,6 +9,6 @@ r "time set day" "weather clear" "gamerule doDaylightCycle false" "gamerule mobG
   "forceload add -120 -120 119 119" "summon wotw:tripod 0 -60 -50" "tp Dev $D -46 0 facing 0 -46 0"
 sleep 3
 r "wotw debug walk 0 70"; sleep 5
-rm -f "$ROOT/run-client/screenshots/${P}"*.png
+rm -f "$ROOT/run-client-mc1.20.1/screenshots/${P}"*.png
 "$ROOT/tools/server/shot.sh" "$P" 60 "nogui $N $K" > /dev/null
 python3 -I "$ROOT/tools/server/rcon.py" "wotw debug tripods" | grep -oE 'pos=[^ ]+ [^ ]+ [^ ]+|speed=[^ ]+|stretch=[^ ]+'

@@ -16,4 +16,4 @@ for _ in $(seq 1 10); do
   r "wotw debug tripods" | grep '#' | sed -E 's/ end=[^ ]+//; s/ walked=[^ ]+//; s/ goal=.*//'
   echo "villagers: $(r 'execute if entity @e[type=villager]' | grep -c passed) golems: $(r 'execute if entity @e[type=iron_golem]' | grep -c passed)"
 done
-r "tick query" | tail -3
+r "forge tps" | tail -3

@@ -1,6 +1,6 @@
 #!/bin/bash
 # M3: хромота, падение и «Сбит», ночное зрение по лучам фонарей, компактный HUD.
-# Нужны runServer и runClientDev. Кадры — run-client/screenshots/<префикс>_*.png
+# Нужны runServer и runClientDev. Кадры — run-client-mc1.20.1/screenshots/<префикс>_*.png
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 P="${1:-down}"
 r() { python3 -I "$ROOT/tools/server/rcon.py" "$@" > /dev/null; }

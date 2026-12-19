@@ -1,15 +1,15 @@
 #!/bin/bash
 # Нагрузка: 10 машин и 5 марсиан в кадре. Печатает FPS клиента (из лога devshot) и
-# tick query сервера: всё вместе, только машины, только марсиане. Нужны runServer и runClientDev.
+# forge tps сервера: всё вместе, только машины, только марсиане. Нужны runServer и runClientDev.
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 P="${1:-perf}"
 r() { python3 -I "$ROOT/tools/server/rcon.py" "$@" > /dev/null; }
 q() { python3 -I "$ROOT/tools/server/rcon.py" "$@"; }
-LOG="$ROOT/run-client/logs/latest.log"
+LOG="$ROOT/run-client-mc1.20.1/logs/latest.log"
 fps() {
   "$ROOT/tools/server/shot.sh" "${P}_$1" > /dev/null
   echo "$1: $(grep -o "devshot ${P}_$1 fps=[0-9]*" "$LOG" | tail -1 | cut -d= -f2) FPS"
-  q "tick query" | grep -E 'Average|P99' | sed 's/^/  /'
+  q "forge tps" | grep -E 'overworld|Overall' | sed 's/^/  /'
 }
 r "time set day" "weather clear" "gamerule doDaylightCycle false" "kill @e[type=wotw:tripod]" \
   "kill @e[type=wotw:martian]" "gamemode spectator Dev" "tp Dev 0 -30 -45 facing 0 -45 0"
