@@ -89,7 +89,9 @@ public final class PilotClient {
         Minecraft mc = Minecraft.getInstance();
         TripodEntity tripod = piloted();
         if (tripod == null) {
+            // Новая посадка начинается с луча, а не с оружия прошлого раза
             linkedTicks = 0;
+            weapon = 0;
             return;
         }
         linkedTicks++;
