@@ -54,7 +54,7 @@ q "wotw debug tripods" | grep -o 'target=[^ ]*'
 cow=$(q "wotw debug tripods" | grep -c "target=cow#")
 gone=$(q "execute if entity @e[tag=prey]" | grep -c passed)
 check "дикая охотится на корову" "$([ "$cow" -ge 1 ] || [ "$gone" -eq 0 ] && echo 1 || echo 0)"
-r "kill @e[tag=prey]" "summon minecraft:zombie 14 -60 410 {NoAI:1b,Tags:[prey2],PersistenceRequired:1b,ArmorItems:[{},{},{},{id:\"minecraft:leather_helmet\",count:1}]}"
+r "kill @e[tag=prey]" "summon minecraft:zombie 14 -60 410 {NoAI:1b,Tags:[prey2],PersistenceRequired:1b,ArmorItems:[{},{},{},{id:\"minecraft:leather_helmet\",Count:1b}]}"
 sleep 4
 q "wotw debug tripods" | grep -o 'target=[^ ]*'
 zombie=$(q "wotw debug tripods" | grep -c "target=zombie#")
