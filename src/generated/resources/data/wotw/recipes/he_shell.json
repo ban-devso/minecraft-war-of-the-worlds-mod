@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "T": {
+      "item": "minecraft:tnt"
+    }
+  },
+  "pattern": [
+    "I",
+    "T",
+    "G"
+  ],
+  "result": {
+    "count": 2,
+    "item": "wotw:he_shell"
+  },
+  "show_notification": true
+}

@@ -39,7 +39,7 @@ repositories {
 }
 
 base {
-    archivesName = mod_id
+    archivesName = "${mod_id}-mc${minecraft_version}"
 }
 
 // Minecraft 1.20.1 работает на Java 17
@@ -200,6 +200,12 @@ publishing {
             url "file://${project.projectDir}/repo"
         }
     }
+}
+
+// В legacyforge нет unitTest: тестам нужен classpath Minecraft из main (Vec3, JOML, Gson)
+sourceSets.test {
+    compileClasspath += sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.runtimeClasspath
 }
 
 tasks.named('test', Test) {

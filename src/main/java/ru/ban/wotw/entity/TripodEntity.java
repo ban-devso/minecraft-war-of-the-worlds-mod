@@ -31,7 +31,9 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -319,6 +321,11 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         tentaclePart = new TripodPart(this, TripodDamage.Zone.TENTACLE, -1, TENTACLE_PART_SIZE, TENTACLE_PART_SIZE);
         all.add(tentaclePart);
         parts = all.toArray(TripodPart[]::new);
+    }
+
+    @Override
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {
+        return EYE_HEIGHT;
     }
 
     public static AttributeSupplier.Builder createAttributes() {

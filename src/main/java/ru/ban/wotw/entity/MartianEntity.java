@@ -7,7 +7,9 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -28,6 +30,8 @@ import ru.ban.wotw.config.WotwConfig;
  * Не исчезает вдали от игрока: его гибель срывает вторжение.
  */
 public class MartianEntity extends PathfinderMob {
+    /** Глаза под складками туши, ниже её макушки. */
+    private static final float EYE_HEIGHT = 1.05f;
     private static final int HOME_RADIUS = 7;
     private static final long TICKS_PER_DAY = 24000L;
     private static final int SICK_INTERVAL = 40;
@@ -45,6 +49,11 @@ public class MartianEntity extends PathfinderMob {
     @Override
     public boolean removeWhenFarAway(double distanceSqr) {
         return false;
+    }
+
+    @Override
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {
+        return EYE_HEIGHT;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
