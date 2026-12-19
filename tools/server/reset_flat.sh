@@ -4,6 +4,8 @@
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 R="${1:-112}"
 r() { python3 -I "$ROOT/tools/server/rcon.py" "$@" > /dev/null; }
+# Погибший в сценарии Dev сразу возрождается, иначе остальные сценарии идут без игрока
+r "gamerule doImmediateRespawn true"
 r "kill @e[type=wotw:tripod]" "kill @e[type=wotw:cylinder]" "kill @e[type=wotw:martian]" "kill @e[type=item]" \
   "forceload add -$R -$R $R $R"
 for x in $(seq -$R 48 $((R - 1))); do

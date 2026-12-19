@@ -22,6 +22,6 @@ sleep 1; shot rising gui; sleep 4; info
 r "execute as @e[type=wotw:tripod,limit=1] at @s run tp Dev ~ ~10 ~36 facing ~ ~16 ~"; sleep 2; shot risen gui
 echo "== мирная: игрок в выживании рядом 15 с"
 # Выживание — только у поднятой своей машины: она не должна нападать на владельца
-r "gamemode survival Dev" "execute as @e[type=wotw:tripod,limit=1] at @s run tp Dev ~ ~ ~12"
+r "gamemode survival Dev" "execute as @e[type=wotw:tripod,limit=1] at @s run tp Dev ~ ~2 ~12"
 for i in 1 2 3; do sleep 5; info; done
 r "gamemode creative Dev"
