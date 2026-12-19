@@ -1,5 +1,5 @@
 #!/bin/bash
-# Все e2e подряд на ОДНОМ сервере и ОДНОМ клиенте (главное правило проекта). Сначала сброс
+# Все e2e (20 сценариев) подряд на ОДНОМ сервере и ОДНОМ клиенте (главное правило проекта). Сначала сброс
 # плоского мира, предел 10 минут на сценарий; упал клиент или сервер — перезапуск
 # restart.sh (он сам закрывает прежние). В конце всё закрывается.
 # Запуск: tools/server/e2e_all.sh [сценарии…]; логи — $LOGDIR/e2e/<имя>.log (по умолчанию /tmp).
@@ -13,7 +13,7 @@ if [ "$(pgrep -f devlaunch.Main | wc -l | tr -d ' ')" -gt 0 ]; then
   echo "уже запущены клиент или сервер Minecraft — закрой их (или это чужая сессия)"; exit 1
 fi
 up
-TESTS="${*:-tripod_war walk hunt heatray smoke grab battle down gun repair pilot pilot_grab m3 probe arm feed microbe invade perf}"
+TESTS="${*:-tripod_war walk hunt heatray smoke grab battle down gun repair pilot pilot_grab m3 probe arm cage_overflow feed microbe invade perf}"
 say "=== сброс плоского мира $(date +%H:%M:%S)"; tools/server/reset_flat.sh > "$OUT/_reset.log" 2>&1
 for t in $TESTS; do
   n=$(pgrep -f devlaunch.Main | wc -l | tr -d ' ')
