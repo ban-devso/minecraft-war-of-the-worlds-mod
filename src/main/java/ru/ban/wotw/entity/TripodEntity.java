@@ -90,6 +90,8 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
 
     private static final double RENDER_HEIGHT = 33.0;
     private static final double RENDER_RADIUS = 20.0;
+    /** Растяжение ноги, которого шагом не достичь (в работе не больше ~1). */
+    private static final double TELEPORT_STRETCH = 2.0;
     private static final double RENDER_DISTANCE_BLOCKS = 256.0;
     private static final float TURN_RATE = 2.5f;
     private static final int ULLA_COOLDOWN = 200;
@@ -471,10 +473,18 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
         updateParts();
     }
 
+    /**
+     * Машину перенесли (/tp, перенос командой) дальше, чем достаёт нога:
+     * стопы остались на старом месте, ноги растянуты и ход стоит — их надо поставить заново.
+     */
+    private boolean wasTeleported() {
+        return legs.isReady() && legs.maxStretch(position(), getYRot()) > TELEPORT_STRETCH;
+    }
+
     /** Без ИИ (NoAI) машина не ходит и не стреляет, но стоит на земле: ноги и корпус по рельефу. */
     private void standStill() {
         Vec3 base = position();
-        if (!legs.isReady()) {
+        if (!legs.isReady() || wasTeleported()) {
             legs.reset(level(), base, getYRot());
         }
         legs.tick(level(), base, getYRot(), Vec3.ZERO);
@@ -512,7 +522,7 @@ public class TripodEntity extends PathfinderMob implements GeoEntity, HeatRay.Ow
                     random);
         }
         Vec3 base = position();
-        if (!legs.isReady()) {
+        if (!legs.isReady() || wasTeleported()) {
             legs.reset(level(), base, getYRot());
         }
 

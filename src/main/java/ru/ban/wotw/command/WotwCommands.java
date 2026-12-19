@@ -123,6 +123,8 @@ public final class WotwCommands {
             report(ctx.getSource(), String.format("  probe=%s at=%s look=%.0f/%.0f lamp=%s lights=%d pilot=%s",
                     t.probe().state(), fmt(t.probe().position()), t.probe().yaw(), t.probe().pitch(),
                     t.probe().lamp(), t.probe().lightCount(), t.pilot() == null ? "-" : t.pilot().getName().getString()));
+            report(ctx.getSource(), String.format("  feet=%s | %s | %s", fmt(t.footPosition(0, 1.0f)),
+                    fmt(t.footPosition(1, 1.0f)), fmt(t.footPosition(2, 1.0f))));
             report(ctx.getSource(), String.format("  arm=%s at=%s held=%s break=%.2f cage=%d",
                     t.arm().state(), fmt(t.arm().position()),
                     t.arm().held() == null ? "-" : t.arm().held().getName().getString(), t.arm().breakProgress(),

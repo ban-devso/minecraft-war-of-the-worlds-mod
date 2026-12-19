@@ -29,6 +29,15 @@ public final class TripodTerrain {
      *         не обновляются: туда триножник не идёт, иначе замрёт на границе.
      */
     public static Surface sample(Level level, double x, double z) {
+        return sample(level, x, z, Double.MAX_VALUE);
+    }
+
+    /**
+     * Поверхность не выше ceiling: если над точкой висит площадка, мост или навес, а под
+     * ними воздух, берётся земля под ними — нога туда не достала бы. Внутри породы
+     * (склон горы) остаётся верхняя поверхность, как и без потолка.
+     */
+    public static Surface sample(Level level, double x, double z, double ceiling) {
         int bx = Mth.floor(x);
         int bz = Mth.floor(z);
         if (!level.hasChunk(SectionPos.blockToSectionCoord(bx), SectionPos.blockToSectionCoord(bz))) {
@@ -38,6 +47,9 @@ public final class TripodTerrain {
             return null;
         }
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+        if (top > ceiling) {
+            top = groundBelowCeiling(level, bx, bz, Mth.floor(ceiling), top);
+        }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(bx, top - 1, bz);
         int depth = 0;
         boolean lava = false;
@@ -52,5 +64,20 @@ public final class TripodTerrain {
             pos.move(0, -1, 0);
         }
         return new Surface(top - depth, depth, lava);
+    }
+
+    private static int groundBelowCeiling(Level level, int bx, int bz, int ceiling, int top) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(bx, ceiling, bz);
+        if (level.getBlockState(pos).blocksMotion()) {
+            return top;
+        }
+        while (pos.getY() > level.getMinBuildHeight()) {
+            pos.move(0, -1, 0);
+            BlockState state = level.getBlockState(pos);
+            if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
+                return pos.getY() + 1;
+            }
+        }
+        return top;
     }
 }

@@ -75,7 +75,7 @@ public final class TripodLegs {
     public void reset(Level level, Vec3 base, float yaw) {
         for (int i = 0; i < feet.length; i++) {
             Vec3 rest = TripodGeometry.restFoot(base, i, yaw);
-            TripodTerrain.Surface surface = TripodTerrain.sample(level, rest.x, rest.z);
+            TripodTerrain.Surface surface = TripodTerrain.sample(level, rest.x, rest.z, reachCeiling(base));
             feet[i] = new Vec3(rest.x, surface != null ? surface.ground() : base.y, rest.z);
         }
         stepLeg = -1;
@@ -222,7 +222,7 @@ public final class TripodLegs {
             }
             double x = base.x + dir.x * radius + lead.x;
             double z = base.z + dir.z * radius + lead.z;
-            TripodTerrain.Surface surface = TripodTerrain.sample(level, x, z);
+            TripodTerrain.Surface surface = TripodTerrain.sample(level, x, z, hip.y + TripodGeometry.MAX_REACH);
             if (surface == null) {
                 continue;
             }
@@ -255,13 +255,20 @@ public final class TripodLegs {
         double highest = Math.max(from.y, to.y);
         for (int s = 1; s < ARC_SAMPLES; s++) {
             Vec3 p = from.lerp(to, (double) s / ARC_SAMPLES);
-            TripodTerrain.Surface surface = TripodTerrain.sample(level, p.x, p.z);
+            // Над висящей площадкой стопу не задираем: шагаем по земле под ней
+            TripodTerrain.Surface surface = TripodTerrain.sample(level, p.x, p.z,
+                    Math.max(from.y, to.y) + TripodGeometry.MAX_REACH);
             if (surface != null) {
                 highest = Math.max(highest, surface.ground());
             }
         }
         double middle = (from.y + to.y) * 0.5;
         return Math.max(MIN_LIFT, highest + LIFT_CLEARANCE - middle);
+    }
+
+    /** Выше этого стопа не встанет: бедро плюс полная длина ноги. */
+    private static double reachCeiling(Vec3 base) {
+        return base.y + TripodGeometry.HIP_HEIGHT + TripodGeometry.MAX_REACH;
     }
 
     private static double horizontalDistance(Vec3 a, Vec3 b) {
