@@ -34,3 +34,5 @@ r "kill @e[type=villager]" "time set day"; sleep 1
 at "summon villager ^ ^25 ^30"
 for i in 1 2 3; do sleep 2; echo "day t=$((i*2))s $(info)"; done
 r "kill @e[type=villager]"
+# Остальные тесты ждут разрушений: вернуть mobGriefing
+r "gamerule mobGriefing true"

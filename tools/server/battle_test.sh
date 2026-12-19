@@ -10,9 +10,9 @@ r "summon wotw:tripod -40 120 -40" "summon wotw:tripod 40 120 -40" \
   "summon wotw:tripod -40 120 40" "summon wotw:tripod 40 120 40" > /dev/null
 sleep 8
 for x in -20 -10 0 10 20; do
-  for z in -20 0 20; do r "summon villager $x 100 $z" > /dev/null; done
+  for z in -20 0 20; do r "summon villager $x -60 $z" > /dev/null; done
 done
-for x in -15 15; do for z in -15 15; do r "summon iron_golem $x 100 $z" > /dev/null; done; done
+for x in -15 15; do for z in -15 15; do r "summon iron_golem $x -60 $z" > /dev/null; done; done
 r "execute at @e[type=wotw:tripod,limit=1] run wotw debug smoke ~10 ~ ~10" > /dev/null
 for i in $(seq 1 8); do
   sleep 8

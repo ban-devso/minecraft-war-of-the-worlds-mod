@@ -11,7 +11,7 @@ shot() { "$ROOT/tools/server/shot.sh" "${P}_$1" 20 $2; }
 press() { "$ROOT/tools/server/press.sh" "$@"; }
 info() { q "wotw debug tripods" | grep -o 'probe=.*'; }
 for _ in $(seq 1 90); do q list 2>/dev/null | grep -q Dev && break; sleep 2; done
-r "time set day" "weather clear" "gamerule doDaylightCycle false" "kill @e[type=wotw:tripod]" \
+r "time set day" "weather clear" "gamerule doDaylightCycle false" "gamerule mobGriefing true" "kill @e[type=wotw:tripod]" \
   "fill -12 -60 14 12 -55 45 air" "gamemode creative Dev" "tp Dev 0 -59 -12 facing 0 -59 30" \
   "summon wotw:tripod 0 -50 0 {NoAI:1b,Rotation:[0f,0f]}"
 sleep 8
@@ -57,8 +57,8 @@ echo "== ночь, фонарь"
 r "time set midnight"; sleep 1; press attack 2; sleep 1.5; info; shot lamp gui
 echo "== предел дальности"
 press forward 200; sleep 10.5; info
-echo "== свернуть"
-press use; sleep 2.5; info; shot stowed gui
+echo "== свернуть (оружий пять: камера → рука → луч)"
+press use; sleep 0.4; press use; sleep 3; info; shot stowed gui
 echo "== выход по Shift"
 press sneak 2; sleep 1.5; info
 r "time set day"
